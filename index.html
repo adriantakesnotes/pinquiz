@@ -60,6 +60,7 @@ b,strong{font-weight:800}
 .nav a{color:var(--ink);text-decoration:none;padding:6px 14px;border-radius:999px;font-family:var(--head);font-weight:600;font-size:1rem}
 .nav a:hover{background:#fff;box-shadow:inset 0 0 0 2px var(--pink2)}
 .nav a.on{background:var(--pink3);color:#fff;box-shadow:0 2px 0 #a93a6b}
+.navtrack{display:none}
 .userbox{display:flex;align-items:center;gap:8px;font-family:var(--head);font-weight:600}
 .userbox .who{display:flex;align-items:center;gap:7px;color:var(--ink)}
 .avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--pink),var(--lav));color:#fff;display:grid;place-items:center;
@@ -214,12 +215,47 @@ textarea.inp{resize:vertical;min-height:76px}
   font-weight:600;padding:0 5px;border-radius:7px;pointer-events:none;z-index:3;line-height:15px}
 @keyframes flash{0%,100%{background:#fff}30%,70%{background:var(--coral);transform:translate(-50%,-50%) scale(1.45)}}
 .pintip{position:absolute;z-index:20;background:var(--ink);color:#fff;padding:3px 11px;border-radius:999px;font-family:var(--head);font-size:.88rem;font-weight:500;
-  pointer-events:none;white-space:nowrap;transform:translate(-50%,calc(-100% - 12px))}
+  pointer-events:none;white-space:nowrap;transform:translate(-50%,calc(-100% - 12px));max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis}
+.pintip.below{transform:translate(-50%,12px)}
+.pin.pick{z-index:7;transform:translate(-50%,-50%) scale(1.35);box-shadow:0 0 0 2px #fff,0 0 0 4px var(--pink3),0 0 12px 4px rgba(209,75,133,.5)}
+.qbox .qnote{flex-basis:100%;font-size:.86rem;font-weight:500;color:var(--muted);line-height:1.3}
 .overlay{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(255,242,247,.6);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:16px}
 .overlay .panel{position:relative;background:#fff;border:3px solid var(--pink);border-radius:26px;box-shadow:5px 5px 0 var(--pink2);padding:14px 26px 20px;text-align:center;max-width:440px;width:100%}
 .overlay .panel>.hk{display:block;margin:-4px auto 0}
 .stagewrap{display:grid}.stagewrap>*{grid-area:1/1}.stagewrap>.stage{align-self:start}
 .overlay.flow{position:relative;inset:auto;border-radius:18px;min-height:100%}
+/* ---- fullscreen game ---- */
+.fsexit{display:none}
+.gamebox.fs{position:fixed;inset:0;z-index:1000;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:6px;padding:6px 8px 8px;
+  background:radial-gradient(circle at 1px 1px,var(--pink1) 1px,transparent 0) 0 0/14px 14px,#fff8fb;overflow:hidden}
+.gamebox.fs .qbar{flex:none;flex-wrap:wrap;align-items:center;gap:6px;margin:0}
+.gamebox.fs .qsay{flex:1 1 260px;min-width:0}
+.gamebox.fs .qsay>.hk{display:none}
+.gamebox.fs .qbox{padding:3px 12px;border-width:2px;border-radius:14px;font-size:1rem}
+.gamebox.fs .qbox::before,.gamebox.fs .qbox::after{display:none}
+.gamebox.fs .qbox .qnote{font-size:.78rem}
+.gamebox.fs .stat{flex:none;min-width:0;padding:1px 8px;border-width:2px;border-radius:12px}
+.gamebox.fs .stat small{font-size:.58rem}
+.gamebox.fs .stat b{font-size:.95rem}
+.gamebox.fs .fsexit{display:inline-flex;flex:none}
+.gamebox.fs .stagewrap{flex:1 1 auto;min-height:0;position:relative;display:grid;place-items:center}
+.gamebox.fs .stagewrap>.stage{align-self:center;justify-self:center}
+.gamebox.fs .overlay.flow{position:absolute;inset:0;min-height:0;overflow:auto}
+.fshint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);
+  background:var(--ink);color:#fff;border-radius:999px;padding:7px 8px 7px 14px;font-family:var(--head);font-weight:600;font-size:.88rem;box-shadow:0 4px 14px rgba(74,51,85,.3)}
+.fshint[hidden]{display:none}
+.fshint .rot{font-size:1.15rem}
+.fshint button{flex:none;border:0;background:rgba(255,255,255,.18);color:#fff;width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:.95rem}
+body.fsopen{overflow:hidden}
+/* phone turned sideways: the strip becomes a narrow column on the left, so the picture gets the full height */
+@media (orientation:landscape) and (max-height:560px){
+  .gamebox.fs{flex-direction:row;gap:8px;padding:6px}
+  .gamebox.fs .qbar{width:clamp(140px,24vw,220px);display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:5px;overflow-x:hidden;overflow-y:auto}
+  .gamebox.fs .qsay{grid-column:1/-1;min-width:0}
+  .gamebox.fs .qbox{font-size:.92rem;padding:4px 9px}
+  .gamebox.fs .stat{padding:1px 4px}
+  .gamebox.fs .fsexit{grid-column:1/-1;justify-content:center}
+}
 .bigscore{font-family:var(--head);font-size:3.3rem;font-weight:700;line-height:1;color:var(--pink3);text-shadow:3px 3px 0 var(--pink2)}
 .panel .line{font-family:var(--head);font-weight:600;color:var(--lav3);font-size:1.08rem}
 @media (max-width:600px){.overlay{padding:8px;overflow:auto}.overlay .panel{padding:8px 14px 14px;border-radius:20px}.overlay .panel h2{font-size:1.05rem}
@@ -245,7 +281,13 @@ textarea.inp{resize:vertical;min-height:76px}
   .topbar-in{gap:4px 10px;padding:6px 14px}
   .logo{font-size:1.18rem}.logo .hk{width:40px;height:40px}
   .userbox{margin-left:auto}
-  .nav{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .nav{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .nav::-webkit-scrollbar{display:none}
+  /* a scroll bar that is always visible, so it's clear there are more pages to the side */
+  .navtrack{display:block;order:4;flex:1 1 100%;position:relative;height:7px;margin:0 0 4px;border-radius:99px;background:var(--pink1);box-shadow:inset 0 0 0 1.5px var(--pink2);cursor:pointer;touch-action:none}
+  .navtrack::before{content:'';position:absolute;inset:-9px 0}
+  .navtrack[hidden]{display:none}
+  .navthumb{position:absolute;top:0;bottom:0;left:0;border-radius:99px;background:var(--pink3);box-shadow:0 1px 0 #a93a6b}
   .nav a{flex:none;padding:5px 12px}
   .qsay{flex-basis:100%}
   .stat{flex:1}
@@ -326,6 +368,7 @@ textarea.inp{resize:vertical;min-height:76px}
 <header class="topbar"><div class="topbar-in">
   <a class="logo" href="#/" id="logo"><span id="logoArt"></span><span id="sitename">Hikari's PinQuiz</span></a>
   <nav class="nav" id="nav"></nav>
+  <div class="navtrack" id="navtrack" hidden><div class="navthumb"></div></div>
   <div class="userbox" id="userbox"></div>
 </div></header>
 <div class="demo-banner" id="demoBanner" hidden><div><b>Demo mode ☆</b> This site isn't connected to its database yet, so accounts and games are only saved in this browser. Follow the setup guide to put it online for everyone.</div></div>
@@ -513,7 +556,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '17';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '19';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -1260,6 +1303,35 @@ let cleanups = [];
 function onCleanup(fn) { cleanups.push(fn); }
 function runCleanups() { const c = cleanups; cleanups = []; c.forEach(fn => { try { fn(); } catch (e) {} }); }
 
+// keeps the phone menu's scroll bar in step with the menu
+function navTrackUpdate() {
+  const nav = document.getElementById('nav'), track = document.getElementById('navtrack');
+  if (!nav || !track) return;
+  const sw = nav.scrollWidth, cw = nav.clientWidth;
+  if (!PHONE.matches || sw <= cw + 1) { track.hidden = true; return; }
+  track.hidden = false;
+  const tw = track.clientWidth, w = Math.max(28, cw / sw * tw);
+  const thumb = track.firstChild;
+  thumb.style.width = w + 'px';
+  thumb.style.transform = 'translateX(' + ((nav.scrollLeft / (sw - cw)) * (tw - w)) + 'px)';
+}
+function setupNavTrack() {
+  const nav = document.getElementById('nav'), track = document.getElementById('navtrack');
+  nav.addEventListener('scroll', navTrackUpdate, { passive: true });
+  window.addEventListener('resize', navTrackUpdate);
+  if (PHONE.addEventListener) PHONE.addEventListener('change', navTrackUpdate);
+  // drag the bar (or tap anywhere on it) to slide the menu
+  const scrollTo = x => {
+    const r = track.getBoundingClientRect(), w = track.firstChild.offsetWidth;
+    nav.scrollLeft = Math.max(0, Math.min(1, (x - r.left - w / 2) / Math.max(1, r.width - w))) * (nav.scrollWidth - nav.clientWidth);
+  };
+  track.addEventListener('pointerdown', e => {
+    e.preventDefault(); track.setPointerCapture(e.pointerId); scrollTo(e.clientX);
+    const move = ev => scrollTo(ev.clientX);
+    const up = () => { track.removeEventListener('pointermove', move); track.removeEventListener('pointerup', up); track.removeEventListener('pointercancel', up); };
+    track.addEventListener('pointermove', move); track.addEventListener('pointerup', up); track.addEventListener('pointercancel', up);
+  });
+}
 function renderHeader(active) {
   document.getElementById('sitename').textContent = SITE_NAME;
   const me = api && api.me();
@@ -1268,6 +1340,10 @@ function renderHeader(active) {
   const nav = document.getElementById('nav');
   nav.replaceChildren(...links.map(([p, t]) => h('a', { href: '#/' + p, class: active === p ? 'on' : null }, t, p === 'mod' ? modBadge : null)));
   if (me && me.isMod) refreshModBadge(false);
+  // on phones, slide the menu so the current page's tab is in view
+  const on = nav.querySelector('a.on');
+  if (on && PHONE.matches) { const l = on.offsetLeft - nav.offsetLeft; if (l < nav.scrollLeft || l + on.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = l - 12; }
+  navTrackUpdate();
   const bb = document.getElementById('banBanner');
   if (me && me.banned) {
     bb.firstChild.replaceChildren(h('b', null, 'Your account has been banned by a moderator. '),
@@ -1387,6 +1463,8 @@ function themeFor(i) { return 'u' + ((i % 5) + 1); }
 // In the editor the dots are just as small (so you can place them precisely), but each one has an
 // invisible grab area a little bigger than the dot, so it's still easy to tap and drag with a finger.
 const PHONE = window.matchMedia ? window.matchMedia('(max-width: 700px)') : { matches: false };
+// devices with a mouse can point at a dot to see its name; touch screens tap instead
+const HOVER = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : { matches: true };
 function buildStage(g, opts) {
   opts = opts || {};
   const stage = h('div', { class: 'stage', style: { aspectRatio: g.img_w + ' / ' + g.img_h } });
@@ -1413,7 +1491,15 @@ function buildStage(g, opts) {
   onCleanup(() => ro.disconnect());
   return {
     el: stage,
-    showTip(p, text) { tip.textContent = text; tip.style.left = (p.x * 100) + '%'; tip.style.top = (p.y * 100) + '%'; tip.hidden = false; },
+    showTip(p, text) {
+      tip.textContent = text; tip.style.left = (p.x * 100) + '%'; tip.style.top = (p.y * 100) + '%';
+      tip.style.marginLeft = '0px'; tip.classList.remove('below'); tip.hidden = false;
+      // keep the label inside the picture: slide it sideways near the edges, and show it below a dot near the top
+      const sr = stage.getBoundingClientRect(); let tr = tip.getBoundingClientRect();
+      if (tr.top < sr.top + 2) { tip.classList.add('below'); tr = tip.getBoundingClientRect(); }
+      const dx = tr.left < sr.left + 4 ? sr.left + 4 - tr.left : tr.right > sr.right - 4 ? sr.right - 4 - tr.right : 0;
+      tip.style.marginLeft = dx + 'px';
+    },
     hideTip() { tip.hidden = true; },
     makePin(p, cls) {
       const b = h('button', { class: 'pin ' + (cls || ''), type: 'button', style: { left: (p.x * 100) + '%', top: (p.y * 100) + '%' }, 'aria-label': 'dot' });
@@ -1517,9 +1603,67 @@ async function viewPlay(id) {
   const remEl = h('b', null, String(total)), scoreEl = h('b', null, '0%'), timeEl = h('b', null, '0:00.0');
   const livesEl = h('b', { class: 'lives' }), missEl = h('b', null, '0');
   const fourthStat = rule.lives ? h('div', { class: 'stat u1' }, h('small', null, 'Lives'), livesEl) : h('div', { class: 'stat u5' }, h('small', null, 'Mistakes'), missEl);
+  let gameBox;   // the question bar + picture; this is what goes fullscreen (built below, once the picture exists)
   const S = buildStage(g);
   const stageWrap = h('div', { class: 'stagewrap' }, S.el);
+
+  // ---- Fullscreen: the picture fills the screen, with a slim text strip on top ----
+  const fsExit = h('button', { class: 'btn light sm fsexit', type: 'button', title: 'Leave fullscreen (Esc)', onclick: () => leaveFs() }, '✕ Exit');
+  const fsHint = h('div', { class: 'fshint', hidden: true, role: 'note' },
+    h('span', { class: 'rot', 'aria-hidden': 'true' }, '📱↻'), h('span', null, 'Turn your phone sideways for a bigger picture'),
+    h('button', { type: 'button', 'aria-label': 'Hide this tip', onclick: () => { hintClosed = true; fsHint.hidden = true; } }, '✕'));
+  let fsOn = false, fsNative = false, hintClosed = false;
+  const PORTRAIT = window.matchMedia ? window.matchMedia('(orientation: portrait)') : { matches: false };
+  function fitStage() {
+    if (!fsOn) return;
+    const W = stageWrap.clientWidth, H = stageWrap.clientHeight, ratio = g.img_w / g.img_h;
+    S.el.style.width = Math.max(50, Math.min(W, H * ratio)) + 'px';
+    // phones held upright: suggest turning sideways when the picture is wider than tall
+    fsHint.hidden = hintClosed || HOVER.matches || !PORTRAIT.matches || ratio < 1.05;
+  }
+  const fsRO = new ResizeObserver(() => fitStage());
+  function enterFs() {
+    if (fsOn) return;
+    fsOn = true;
+    gameBox.classList.add('fs'); document.body.classList.add('fsopen');
+    stageWrap.append(fsHint);
+    fsRO.observe(stageWrap); fitStage();
+    // real fullscreen where the browser allows it (computers, Android); iPhones get the full window instead
+    const req = gameBox.requestFullscreen || gameBox.webkitRequestFullscreen;
+    if (req) {
+      try {
+        const r = req.call(gameBox, { navigationUI: 'hide' });
+        fsNative = true;
+        if (r && r.catch) r.catch(() => { fsNative = false; });
+      } catch (e) { fsNative = false; }
+    }
+  }
+  function leaveFs() {
+    if (!fsOn) return;
+    fsOn = false;
+    gameBox.classList.remove('fs'); document.body.classList.remove('fsopen');
+    fsRO.disconnect(); S.el.style.width = ''; fsHint.remove();
+    const cur = document.fullscreenElement || document.webkitFullscreenElement;
+    if (cur === gameBox) { const ex = document.exitFullscreen || document.webkitExitFullscreen; if (ex) { const r = ex.call(document); if (r && r.catch) r.catch(() => {}); } }
+    fsNative = false;
+  }
+  // leaving real fullscreen with the browser's own controls (Esc, Android back) leaves ours too
+  const onFsChange = () => { const cur = document.fullscreenElement || document.webkitFullscreenElement; if (fsOn && fsNative && cur !== gameBox) leaveFs(); else fitStage(); };
+  const onFsKey = e => { if (fsOn && e.key === 'Escape') leaveFs(); };
+  document.addEventListener('fullscreenchange', onFsChange); document.addEventListener('webkitfullscreenchange', onFsChange);
+  document.addEventListener('keydown', onFsKey);
+  if (PORTRAIT.addEventListener) PORTRAIT.addEventListener('change', fitStage);
+  onCleanup(() => { leaveFs(); document.removeEventListener('fullscreenchange', onFsChange); document.removeEventListener('webkitfullscreenchange', onFsChange); document.removeEventListener('keydown', onFsKey); if (PORTRAIT.removeEventListener) PORTRAIT.removeEventListener('change', fitStage); });
+  const fsBtn = h('button', { class: 'btn light sm', type: 'button', title: 'Make the picture fill the screen', onclick: () => enterFs() }, '⛶ Fullscreen');
   const pins = g.pins.map(p => S.makePin(p));
+  gameBox = h('div', { class: 'gamebox' },
+    h('div', { class: 'qbar' }, qSay,
+      h('div', { class: 'stat u2' }, h('small', null, 'Left'), remEl),
+      h('div', { class: 'stat u1' }, h('small', null, 'Score'), scoreEl),
+      fourthStat,
+      h('div', { class: 'stat u3' }, h('small', null, 'Time'), timeEl),
+      fsExit),
+    stageWrap);
   const board = h('div', null, h('p', { class: 'muted' }, 'Loading…'));
 
   const st = { running: false, order: [], idx: 0, tries: 0, right: 0, done: 0, mistakes: 0, lives: rule.lives || 0, t0: 0, elapsed: 0, raf: 0, overlay: null };
@@ -1542,12 +1686,15 @@ async function viewPlay(id) {
       h('p', { class: 'muted', style: { margin: '4px 0 0' } }, plural(total, 'question'), ' · click the right dot for each name'),
       h('div', { class: 'rulebox' }, h('b', null, rule.short + ': '), rule.rule),
       Q.some(q => q.pins.length > 1) ? h('div', { class: 'small muted' }, 'Some names are on more than one dot. Click any one of them: they count as one question.') : null,
-      h('button', { class: 'btn accent big', onclick: start }, icon('play', 20), 'Play'))));
+      h('div', { class: 'row', style: { justifyContent: 'center' } },
+        h('button', { class: 'btn accent big', onclick: start }, icon('play', 20), 'Play'),
+        fsOn ? null : h('button', { class: 'btn light', type: 'button', onclick: () => { enterFs(); start(); } }, '⛶ Play in fullscreen')))));
   }
   function tick() { if (!st.running) return; st.elapsed = performance.now() - st.t0; timeEl.textContent = fmtTime(st.elapsed); st.raf = requestAnimationFrame(tick); }
   function ask() { qBox.replaceChildren(h('span', { class: 'lbl' }, 'Where is'), h('span', { class: 'target' }, Q[st.order[st.idx]].label), h('span', { class: 'lbl q' }, '?')); }
   function start() {
     if (total < 1) return;
+    reviewing = false;
     pins.forEach(b => { b.className = 'pin'; });
     Object.assign(st, { running: true, order: shuffle(Q.map((_, i) => i)), idx: 0, tries: 0, right: 0, done: 0, mistakes: 0, lives: rule.lives || 0, t0: performance.now(), elapsed: 0 });
     setOverlay(null); S.hideTip(); setFace('normal'); updateStats(); ask();
@@ -1596,10 +1743,33 @@ async function viewPlay(id) {
       place,
       h('div', { class: 'row', style: { justifyContent: 'center' } },
         h('button', { class: 'btn accent', onclick: start }, 'Play again'),
-        h('button', { class: 'btn light', onclick: () => setOverlay(null) }, 'See the answers')))));
+        h('button', { class: 'btn light', onclick: () => { setOverlay(null); beginReview(); } }, 'See the answers')))));
+  }
+  // ---- after "See the answers": tap (or click) a dot and Hikari says what it is ----
+  let reviewing = false;
+  // make sure Hikari's bubble isn't hidden under the pinned top bar (on phones it's tall)
+  function bubbleInView() {
+    if (fsOn) return;   // in fullscreen the answer strip is always on screen
+    const top = document.querySelector('.topbar').getBoundingClientRect().bottom;
+    const r = qSay.getBoundingClientRect();
+    if (r.top < top + 4 || r.bottom > window.innerHeight) window.scrollTo({ top: window.scrollY + r.top - top - 8, behavior: 'smooth' });
+  }
+  function beginReview() {
+    reviewing = true; setFace('happy');
+    qBox.replaceChildren(h('span', null, (HOVER.matches ? 'Click' : 'Tap') + ' any dot and I\'ll tell you what it is~ ☆'));
+    bubbleInView();
+  }
+  function explain(i) {
+    pins.forEach(x => x.classList.remove('pick')); pins[i].classList.add('pick');
+    const c = pins[i].className;
+    const [face, note] = /\bok\b/.test(c) ? ['happy', 'You found this one first try ♪'] : /\blate\b/.test(c) ? ['wink', 'You found this one after a few tries~'] : /\bmissed\b/.test(c) ? ['think', 'This one got away this time.'] : ['normal', ''];
+    setFace(face);
+    qBox.replaceChildren(h('span', { class: 'lbl' }, 'That is'), h('span', { class: 'target' }, g.pins[i].label + '!'), note ? h('span', { class: 'qnote' }, note) : null);
+    bubbleInView();
   }
   pins.forEach((b, i) => {
     b.addEventListener('click', () => {
+      if (!st.running && reviewing) { explain(i); return; }
       if (!st.running || b.classList.contains('ok') || b.classList.contains('missed') || b.classList.contains('late')) return;
       const target = st.order[st.idx];
       if (pinQ[i] === target) {
@@ -1623,7 +1793,7 @@ async function viewPlay(id) {
       if (rule.perDot && st.tries >= rule.perDot) { st.done++; reveal(target); next(); return; }
       updateStats();
     });
-    b.addEventListener('pointerenter', () => { if (/\b(ok|missed|late)\b/.test(b.className)) S.showTip(g.pins[i], g.pins[i].label); });
+    b.addEventListener('pointerenter', () => { if (HOVER.matches && /\b(ok|missed|late)\b/.test(b.className)) S.showTip(g.pins[i], g.pins[i].label); });
     b.addEventListener('pointerleave', () => S.hideTip());
   });
   onCleanup(() => { st.running = false; cancelAnimationFrame(st.raf); });
@@ -1756,13 +1926,9 @@ async function viewPlay(id) {
           h('div', { class: 'row muted small', style: { gap: '8px' } }, h('span', { class: 'tag' }, g.category), h('span', { class: 'tag alt', title: rule.rule }, rule.short), g.group_same ? h('span', { class: 'tag', title: 'Dots with the same name count as one question' }, 'Same names grouped') : null, h('span', null, 'by ', nameLink(g.owner_name)), h('span', null, '· ' + plural(total, 'question')), h('span', null, '· ' + plural(g.plays, 'play')), g.is_public ? null : h('span', { class: 'tag' }, 'Unlisted'))),
         creditBox(g),
         h('div', null,
-          h('div', { class: 'qbar' }, qSay,
-            h('div', { class: 'stat u2' }, h('small', null, 'Left'), remEl),
-            h('div', { class: 'stat u1' }, h('small', null, 'Score'), scoreEl),
-            fourthStat,
-            h('div', { class: 'stat u3' }, h('small', null, 'Time'), timeEl)),
-          stageWrap),
+          gameBox),
         h('div', { class: 'row' },
+          fsBtn,
           h('button', { class: 'btn light sm', onclick: start }, '↻ Restart'),
           isOwner ? h('a', { class: 'btn light sm', href: '#/edit/' + encodeURIComponent(g.id) }, icon('edit', 16), 'Edit') : copyBtn,
           isOwner ? h('button', { class: 'btn light sm', onclick: () => downloadJSON(fileName(g.title) + '.pinquiz.json', gameFile(g)) }, icon('dl', 16), 'Download game file') : null,
@@ -2247,7 +2413,7 @@ async function viewImport(params) {
   if (pg) {
     const g = { title: pg.title, description: '', category: 'Other', image_url: pg.imageUrl, img_w: pg.w, img_h: pg.h, pins: pg.pins };
     const S = buildStage(g);
-    g.pins.forEach(p => { const b = S.makePin(p, 'static'); b.addEventListener('pointerenter', () => S.showTip(p, p.label)); b.addEventListener('pointerleave', () => S.hideTip()); });
+    g.pins.forEach(p => { const b = S.makePin(p, 'static'); b.addEventListener('pointerenter', () => { if (HOVER.matches) S.showTip(p, p.label); }); b.addEventListener('pointerleave', () => { if (HOVER.matches) S.hideTip(); }); b.addEventListener('click', () => { if (!HOVER.matches) S.showTip(p, p.label); }); });
     const title = h('input', { class: 'inp', maxlength: '120', value: pg.title });
     const cat = h('select', { class: 'inp' }, CATEGORIES.map(c => h('option', { value: c }, c))); cat.value = 'Other';
     const vis = h('select', { class: 'inp' }, h('option', { value: '1' }, 'Public (listed in Browse)'), h('option', { value: '0' }, 'Unlisted (link only)'));
@@ -2913,6 +3079,7 @@ function viewReset() {
    Start the app
    ===================================================================== */
 async function boot() {
+  setupNavTrack();
   document.getElementById('footer').replaceChildren(
     h('div', { class: 'foot' }, artEl(mochiSVG(76, true)),
       h('div', null, h('b', { style: { color: 'var(--pink3)' } }, SITE_NAME), ' ♡ free click-the-picture quizzes with Hikari-chan and friends.', h('br'), 'Games imported from PurposeGames are credited to their original creators. ', h('a', { href: '#/privacy' }, 'Privacy'),
