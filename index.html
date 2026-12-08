@@ -102,6 +102,10 @@ body.hasbar #toasts{bottom:120px}
 .ptab[aria-selected=true]{background:var(--pink3);color:#fff;box-shadow:0 3px 0 #a93a6b}
 .ptab .n{display:inline-block;min-width:22px;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--pink1);color:var(--pink3);font-size:.85rem;line-height:22px;text-align:center}
 .ptab[aria-selected=true] .n{background:#fff}
+.codebox{font-family:var(--mono,monospace);font-size:1.05rem;font-weight:700;letter-spacing:.04em;background:var(--lav1);color:var(--lav3);padding:5px 12px;border-radius:10px;box-shadow:inset 0 0 0 1.5px var(--lav2);user-select:all}
+.onpill{display:inline-block;font-family:var(--head);font-weight:600;font-size:.85rem;padding:2px 11px;border-radius:999px}
+.onpill.on{background:var(--mint1);color:#17725b;box-shadow:inset 0 0 0 1.5px var(--mint2)}
+.onpill.off{background:var(--sun1);color:#7a4e00;box-shadow:inset 0 0 0 1.5px #ffcf5c}
 .bantag{display:inline-block;background:var(--coral3);color:#fff;font-family:var(--head);font-weight:600;font-size:.78rem;padding:1px 9px;border-radius:999px}
 
 /* ---------- layout ---------- */
@@ -556,7 +560,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '21';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '22';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -767,12 +771,20 @@ function makeSupabaseBackend() {
   const baseUrl = CFG.SUPABASE_URL.trim().replace(/\/(rest|auth|storage)\/v1.*$/i, '').replace(/\/+$/, '');
   const sb = window.supabase.createClient(baseUrl, CFG.SUPABASE_KEY.trim());
   let user = null, profile = null, isMod = false, ban = null;
+  let site = { private: false, member: true };   // is the site private, and is this visitor a member?
+  async function loadStatus() {
+    try {
+      const { data, error } = await sb.rpc('site_status');
+      site = !error && data ? { private: !!data.private, member: !!data.member } : { private: false, member: true };
+    } catch (e) { site = { private: false, member: true }; }   // older database: the site is simply public
+  }
   async function loadProfile() {
-    if (!user) { profile = null; isMod = false; ban = null; return; }
+    if (!user) { profile = null; isMod = false; ban = null; await loadStatus(); return; }
     const [{ data }, mod, myBan] = await Promise.all([
       sb.from('profiles').select('id,username').eq('id', user.id).maybeSingle(),
       sb.rpc('is_moderator').then(r => r.data === true, () => false),
-      sb.from('bans').select('reason').eq('user_id', user.id).maybeSingle().then(r => r.data || null, () => null)]);
+      sb.from('bans').select('reason').eq('user_id', user.id).maybeSingle().then(r => r.data || null, () => null),
+      loadStatus()]);
     profile = data; isMod = mod; ban = myBan;
     // the account was deleted (for example by a moderator): sign this browser out
     if (!data && user) {
@@ -799,9 +811,21 @@ function makeSupabaseBackend() {
       if (!user) return null;
       const provider = (user.app_metadata && user.app_metadata.provider) || 'email';
       const fresh = user.created_at && Date.now() - Date.parse(user.created_at) < 3 * 60 * 1000;
-      return { id: user.id, email: user.email, provider, newGoogle: provider === 'google' && !!fresh, isMod, banned: !!ban, banReason: ban ? ban.reason : '',
+      return { id: user.id, email: user.email, provider, newGoogle: provider === 'google' && !!fresh, isMod, member: site.member || isMod, banned: !!ban, banReason: ban ? ban.reason : '',
         username: (profile && profile.username) || (user.user_metadata && user.user_metadata.username) || 'player' };
     },
+    siteStatus() { return site; },
+    async redeemInvite(code) {
+      need();
+      const { data, error } = await sb.rpc('redeem_invite', { code: code || '' });
+      if (error) throw error;
+      if (data === true) await loadStatus();
+      return data === true;
+    },
+    async modSiteSettings() { const { data, error } = await sb.rpc('mod_site_settings'); if (error) throw error; return data; },
+    async modSetPrivate(on) { const { error } = await sb.rpc('mod_set_private', { on_off: !!on }); if (error) throw error; await loadStatus(); },
+    async modSetInviteCode(code) { const { error } = await sb.rpc('mod_set_invite_code', { code }); if (error) throw error; },
+    async modAddMember(uid) { const { error } = await sb.rpc('mod_add_member', { uid }); if (error) throw error; },
     async signInWithGoogle() {
       const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: siteBase() } });
       if (error) throw error;   // on success the browser goes to Google, then comes back here
@@ -1010,6 +1034,9 @@ function makeDemoBackend() {
   if (!Array.isArray(db.reports)) db.reports = [];
   if (!db.bans || typeof db.bans !== 'object') db.bans = {};
   if (!Array.isArray(db.collections)) db.collections = [];
+  if (!db.site) db.site = { private: false, code: 'hikari-demo1' };
+  if (!Array.isArray(db.members)) db.members = db.users.map(u => u.id);
+  const isMemberId = id => !db.site.private || db.members.includes(id) || (db.me === id);
   if (!Array.isArray(db.colGames)) db.colGames = [];
   // remove collection entries whose game or collection is gone
   function tidyCollections() {
@@ -1053,7 +1080,14 @@ function makeDemoBackend() {
   return {
     async init(cb) { onChange = cb; },
     // in demo mode everyone who logs in is a moderator, so the Moderation page can be tried out
-    me() { const u = db.users.find(x => x.id === db.me); return u ? { id: u.id, email: u.email, username: u.username, provider: 'email', isMod: !isBanned(u.id), banned: isBanned(u.id), banReason: isBanned(u.id) ? db.bans[u.id].reason : '' } : null; },
+    me() { const u = db.users.find(x => x.id === db.me); return u ? { id: u.id, email: u.email, username: u.username, provider: 'email', isMod: !isBanned(u.id), member: true, banned: isBanned(u.id), banReason: isBanned(u.id) ? db.bans[u.id].reason : '' } : null; },
+    // demo mode: whoever is logged in counts as a moderator (and so a member)
+    siteStatus() { return { private: !!db.site.private, member: !!db.me && isMemberId(db.me) }; },
+    async redeemInvite(code) { need(); if ((code || '').trim().toLowerCase() !== db.site.code.toLowerCase()) return false; if (!db.members.includes(db.me)) db.members.push(db.me); save(); return true; },
+    async modSiteSettings() { need(); return { private: !!db.site.private, invite_code: db.site.code, members: db.members.length, accounts: db.users.length }; },
+    async modSetPrivate(on) { need(); db.site.private = !!on; save(); },
+    async modSetInviteCode(code) { need(); const c = (code || '').trim(); if (!/^[A-Za-z0-9_-]{6,40}$/.test(c)) throw new Error('Invite codes need 6 to 40 letters, numbers, - or _ (no spaces).'); db.site.code = c; save(); },
+    async modAddMember(uid) { need(); if (!db.members.includes(uid)) db.members.push(uid); save(); },
     async signInWithGoogle() { throw new Error('Google sign-in works once the site is connected to Supabase and Google (see the setup guide).'); },
     async rename(name) {
       need(); notBanned();
@@ -1159,7 +1193,7 @@ function makeDemoBackend() {
       return db.users.filter(u => term ? u.username.toLowerCase().includes(term) : isBanned(u.id))
         .sort((a, b) => (b.username.toLowerCase() === term) - (a.username.toLowerCase() === term) || a.username.localeCompare(b.username)).slice(0, 30)
         .map(u => ({ id: u.id, username: u.username, created_at: null, games: db.games.filter(g => g.owner_id === u.id).length,
-          banned: isBanned(u.id), ban_reason: isBanned(u.id) ? db.bans[u.id].reason : null, is_mod: u.id === db.me, is_me: u.id === db.me }));
+          banned: isBanned(u.id), ban_reason: isBanned(u.id) ? db.bans[u.id].reason : null, is_mod: u.id === db.me, is_me: u.id === db.me, is_member: db.members.includes(u.id) }));
     },
     async modBan(uid, reason) {
       need(); if (uid === db.me) throw new Error('You can\'t ban yourself.');
@@ -1332,11 +1366,18 @@ function setupNavTrack() {
     track.addEventListener('pointermove', move); track.addEventListener('pointerup', up); track.addEventListener('pointercancel', up);
   });
 }
+// Private site: visitors who aren't members only see the login / invite-code screens
+function locked() {
+  const st = api && api.siteStatus ? api.siteStatus() : { private: false };
+  const m = api && api.me();
+  return !!st.private && !(m && (m.member || m.isMod));
+}
+const IMPORT_KEY = 'pinquiz-pending-import';
 function renderHeader(active) {
   document.getElementById('sitename').textContent = SITE_NAME;
   const me = api && api.me();
-  const links = [['', 'Browse'], ['create', 'Create'], ['import', 'Import'], ['mine', 'My games'], ['collections', 'Collections']];
-  if (me && me.isMod) links.push(['mod', 'Moderation']);
+  const links = locked() ? [] : [['', 'Browse'], ['create', 'Create'], ['import', 'Import'], ['mine', 'My games'], ['collections', 'Collections']];
+  if (me && me.isMod && links.length) links.push(['mod', 'Moderation']);
   const nav = document.getElementById('nav');
   nav.replaceChildren(...links.map(([p, t]) => h('a', { href: '#/' + p, class: active === p ? 'on' : null }, t, p === 'mod' ? modBadge : null)));
   if (me && me.isMod) refreshModBadge(false);
@@ -1390,6 +1431,12 @@ async function render() {
   app.replaceChildren();
   window.scrollTo(0, 0);
   try {
+    // private site: only the log in / sign up pages (and the privacy page) are open to non-members
+    if (locked() && !['login', 'signup', 'forgot', 'reset', 'privacy'].includes(v)) {
+      if (v === 'import' && params.get('pg')) store.set(IMPORT_KEY, params.get('pg'), true);   // finish the import after joining
+      viewPrivate(v);
+      return;
+    }
     switch (v) {
       case '': await viewHome(); break;
       case 'play': await viewPlay(parts[1]); break;
@@ -1414,6 +1461,40 @@ async function render() {
     if (myGen !== renderGen) return;
     app.replaceChildren(h('div', { class: 'card stack' }, say('shock', 70, [h('b', null, 'Oh no, something went wrong! (>_<)'), h('div', { class: 'small' }, errText(e))]), h('a', { class: 'btn', href: '#/' }, 'Back to games')));
   }
+}
+function viewPrivate(v) {
+  const me = api.me();
+  const here = v === 'import' ? '/import' : (location.hash.replace(/^#/, '') || '/');
+  const next = encodeURIComponent(here);
+  if (!me) {
+    app.append(h('div', { class: 'card authbox stack' },
+      say('wink', 76, [h('b', null, 'This site is private ☆'), h('div', null, 'Log in to play. New here? Sign up, then enter the invite code from the site owner~')], { center: true, name: false }),
+      h('div', { class: 'row', style: { justifyContent: 'center' } },
+        h('a', { class: 'btn accent', href: '#/login?next=' + next }, 'Log in'),
+        h('a', { class: 'btn light', href: '#/signup?next=' + next }, 'Sign up'))));
+    return;
+  }
+  const code = h('input', { class: 'inp', placeholder: 'Invite code', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', maxlength: '40', 'aria-label': 'Invite code' });
+  const msg = h('div');
+  const btn = h('button', { class: 'btn accent', type: 'submit' }, 'Join');
+  const form = h('form', { class: 'card authbox stack' },
+    say('happy', 76, [h('b', null, 'Almost there, ' + me.username + '!'), h('div', null, 'This site is private. Enter the invite code from the site owner to start playing~')], { center: true, name: false }),
+    code, msg, btn,
+    h('p', { class: 'small muted', style: { textAlign: 'center', margin: 0 } }, 'Don\'t have a code? Ask the person who runs this site. · ',
+      h('a', { href: '#/', onclick: async e => { e.preventDefault(); try { await api.signOut(); } catch (x) {} render(); } }, 'Log out')));
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const c = code.value.trim();
+    if (!c) { msg.replaceChildren(h('div', { class: 'err' }, 'Please type the invite code.')); code.focus(); return; }
+    btn.disabled = true; msg.replaceChildren();
+    try {
+      if (await api.redeemInvite(c)) { toast('Welcome to ' + SITE_NAME + '! ☆'); render(); return; }
+      msg.replaceChildren(h('div', { class: 'err' }, 'That code didn\'t work. Check it and try again.'));
+    } catch (e2) { msg.replaceChildren(h('div', { class: 'err' }, errText(e2))); }
+    btn.disabled = false; code.focus();
+  });
+  app.append(form);
+  setTimeout(() => code.focus(), 0);
 }
 function bannedPage() {
   app.replaceChildren(h('div', { class: 'card authbox stack' },
@@ -2439,7 +2520,7 @@ function parsePgPayload(raw) {
   };
 }
 async function viewImport(params) {
-  const PKEY = 'pinquiz-pending-import';
+  const PKEY = IMPORT_KEY;
   let raw = params.get('pg');
   if (raw) { store.set(PKEY, raw, true); history.replaceState(null, '', siteBase() + '#/import'); }
   else raw = store.get(PKEY, true);
@@ -2571,6 +2652,7 @@ function viewSignup(params) {
     say('happy', 72, [h('b', null, 'Yay, a new friend! ♡'), h('div', null, 'Sign up free to make games and save your scores~')], { center: true, name: false }),
     h('h1', { style: { textAlign: 'center' } }, 'Sign up'),
     DEMO ? h('div', { class: 'note' }, 'Demo mode: any password works and nothing is sent anywhere.') : null,
+    api.siteStatus && api.siteStatus().private ? h('div', { class: 'note' }, 'This site is private: after signing up, you\'ll enter the invite code from the site owner.') : null,
     googleBlock('Sign up with Google'),
     h('div', null, h('label', { class: 'f' }, 'Player name (shown on your games)'), user, h('p', { class: 'muted small', style: { margin: '5px 0 0' } }, 'Tip: pick a fun name, not your real name ♡')),
     h('div', null, h('label', { class: 'f' }, 'Email'), email),
@@ -2973,7 +3055,8 @@ async function viewMod() {
     const info = h('div', null,
       h('div', null, h('span', { class: 'pname' }, nameLink(pl.username)), ' ',
         pl.banned ? h('span', { class: 'bantag' }, 'Banned') : null, ' ',
-        pl.is_mod ? h('span', { class: 'tag' }, pl.is_me ? 'You (moderator)' : 'Moderator') : null),
+        pl.is_mod ? h('span', { class: 'tag' }, pl.is_me ? 'You (moderator)' : 'Moderator') : null, ' ',
+        pl.is_member === false && !pl.is_mod ? h('span', { class: 'tag alt' }, 'Not a member yet') : null),
       h('div', { class: 'small muted' }, plural(Number(pl.games) || 0, 'game'),
         pl.created_at ? ' · joined ' + new Date(pl.created_at).toLocaleDateString() : '',
         pl.banned && pl.ban_reason ? ' · reason: "' + pl.ban_reason + '"' : ''));
@@ -2981,6 +3064,10 @@ async function viewMod() {
     row.append(info, acts);
     if (pl.is_mod || pl.is_me) { acts.append(h('span', { class: 'small muted' }, 'Moderators can\'t be banned or deleted here.')); return row; }
     const busy = on => acts.querySelectorAll('button,input').forEach(x => { x.disabled = on; });
+    if (pl.is_member === false) acts.append(h('button', { class: 'btn light sm', type: 'button', title: 'Make them a member without the invite code', onclick: async () => {
+      busy(true);
+      try { await api.modAddMember(pl.id); toast(pl.username + ' is now a member ☆'); findPlayers(); } catch (e) { toast(errText(e), true); busy(false); }
+    } }, '✓ Let in'));
     if (pl.banned) {
       acts.append(h('button', { class: 'btn light sm', type: 'button', onclick: async () => {
         busy(true);
@@ -3017,13 +3104,56 @@ async function viewMod() {
     playersCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  // ---------- Private site: on/off and the invite code ----------
+  const siteCard = h('div', { class: 'card stack u2', id: 'sitecard' }, h('h2', { style: { margin: 0 } }, 'Private site'), h('p', { class: 'muted' }, 'Loading…'));
+  async function loadSite() {
+    let st;
+    try { st = await api.modSiteSettings(); } catch (e) { if (gen === renderGen) siteCard.replaceChildren(h('h2', { style: { margin: 0 } }, 'Private site'), h('p', { class: 'err' }, errText(e))); return; }
+    if (gen !== renderGen) return;
+    const toggle = h('button', { class: st.private ? 'btn light sm' : 'btn accent sm', type: 'button' }, st.private ? 'Turn private mode off' : 'Turn private mode on');
+    let armed = false, t;
+    toggle.addEventListener('click', async () => {
+      if (st.private && !armed) {   // turning it off makes everything visible to everyone: ask twice
+        armed = true; toggle.classList.add('danger', 'armed'); toggle.textContent = 'Click again: everyone will be able to see the site';
+        t = setTimeout(() => { armed = false; toggle.classList.remove('danger', 'armed'); toggle.textContent = 'Turn private mode off'; }, 5000); return;
+      }
+      clearTimeout(t); toggle.disabled = true;
+      try { await api.modSetPrivate(!st.private); toast(st.private ? 'Private mode is off. Anyone can see the site.' : 'Private mode is on ☆ Only members can see the site.'); loadSite(); }
+      catch (e) { toast(errText(e), true); toggle.disabled = false; }
+    });
+    onCleanup(() => clearTimeout(t));
+    const newCode = h('input', { class: 'inp', placeholder: 'New invite code', maxlength: '40', autocomplete: 'off', style: { flex: '1 1 180px', width: 'auto', minWidth: '0' } });
+    const save = h('button', { class: 'btn light sm', type: 'submit' }, 'Change code');
+    const codeForm = h('form', { class: 'row' }, newCode, save);
+    codeForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!newCode.value.trim()) { newCode.focus(); return; }
+      save.disabled = true;
+      try { await api.modSetInviteCode(newCode.value.trim()); toast('Invite code changed. Current members stay members.'); loadSite(); }
+      catch (e2) { toast(errText(e2), true); save.disabled = false; }
+    });
+    siteCard.replaceChildren(
+      h('div', { class: 'row', style: { justifyContent: 'space-between' } },
+        h('div', { class: 'row', style: { gap: '10px' } }, h('h2', { style: { margin: 0 } }, 'Private site'), h('span', { class: 'onpill ' + (st.private ? 'on' : 'off') }, st.private ? 'On' : 'Off')),
+        toggle),
+      h('p', { class: 'small muted', style: { margin: 0 } }, st.private
+        ? 'Only members can see and play. New players sign up, then enter the invite code. ' + st.members + ' of ' + plural(st.accounts, 'account') + ' are members.'
+        : 'Anyone can see and play, and everyone who signs up becomes a member. ' + st.members + ' of ' + plural(st.accounts, 'account') + ' are members.'),
+      h('div', { class: 'row', style: { gap: '10px' } }, h('span', { class: 'small muted' }, 'Invite code:'), h('span', { class: 'codebox' }, st.invite_code || '(none)'),
+        h('button', { class: 'btn light sm', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(st.invite_code); toast('Code copied ♪'); } catch (e) { toast('Code: ' + st.invite_code); } } }, icon('copy', 15), 'Copy')),
+      codeForm,
+      h('p', { class: 'small muted', style: { margin: 0 } }, 'Changing the code stops new people joining with the old one. Anyone who already joined stays a member. To let one person in without the code, find them under Players below and press "Let in".'));
+  }
+
   app.append(...[pageTitle('Moderation', 'Check games players have reported, and ban or delete players who break the rules~', 'normal'),
+    siteCard, h('div', { style: { height: '22px' } }),
     DEMO ? h('div', { class: 'note', style: { marginBottom: '14px' } }, 'Demo mode: everyone is a moderator so you can try this page. On your real site, only people you add in Supabase are.') : null,
     h('h2', null, 'Reported games'),
     list,
     h('div', { style: { height: '22px' } }),
     playersCard].filter(Boolean));
   findPlayers();
+  loadSite();
 
   // ---------- Reported games ----------
   function empty() {
