@@ -102,6 +102,10 @@ body.hasbar #toasts{bottom:120px}
 .ptab[aria-selected=true]{background:var(--pink3);color:#fff;box-shadow:0 3px 0 #a93a6b}
 .ptab .n{display:inline-block;min-width:22px;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--pink1);color:var(--pink3);font-size:.85rem;line-height:22px;text-align:center}
 .ptab[aria-selected=true] .n{background:#fff}
+.playerlist{max-height:min(560px,62vh);overflow:auto;padding:0 10px;margin:0 -10px;border-radius:12px}
+.prow.isbanned{background:#fff1f1;margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:10px}
+.prow.isbanned + .prow{border-top-color:transparent}
+.banmark{display:inline-block;margin-right:6px;font-size:1rem;line-height:1;vertical-align:-1px}
 .waitbox{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:14px;background:var(--pink1);box-shadow:inset 0 0 0 2px var(--pink2)}
 .waitbox h3{margin:0;display:flex;align-items:center;gap:4px;font-size:1.05rem}
 .waitlist{max-height:340px;overflow:auto}
@@ -564,7 +568,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '24';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '25';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -978,6 +982,19 @@ function makeSupabaseBackend() {
       if (error) throw error;
       return (data || []).map(p => Object.assign(p, { is_me: p.id === user.id }));
     },
+    // everyone, A to Z (version 25). Before the newest setup.sql is run, falls back to the old search (old: true)
+    async modListPlayers(q, kind) {
+      const { data, error } = await sb.rpc('mod_list_players', { q: q || '', kind: kind || 'all' });
+      if (error) {
+        if (/mod_list_players/.test(error.message || '') && /schema cache|does not exist|Could not find/i.test(error.message || '')) {
+          const rows = await this.modFindPlayers(q);
+          return { total: rows.length, everyone: null, rows, old: true };
+        }
+        throw error;
+      }
+      const d = data || {};
+      return { total: Number(d.total) || 0, everyone: Number(d.everyone) || 0, rows: (d.rows || []).map(p => Object.assign(p, { is_me: p.id === user.id })) };
+    },
     async modBan(uid, reason) { const { error } = await sb.rpc('mod_ban', { uid, reason: reason || '' }); if (error) throw error; },
     async modUnban(uid) { const { error } = await sb.rpc('mod_unban', { uid }); if (error) throw error; },
     async modDeletePlayer(uid) {
@@ -1212,6 +1229,16 @@ function makeDemoBackend() {
         .sort((a, b) => (b.username.toLowerCase() === term) - (a.username.toLowerCase() === term) || a.username.localeCompare(b.username)).slice(0, 30)
         .map(u => ({ id: u.id, username: u.username, created_at: null, games: db.games.filter(g => g.owner_id === u.id).length,
           banned: isBanned(u.id), ban_reason: isBanned(u.id) ? db.bans[u.id].reason : null, is_mod: u.id === db.me, is_me: u.id === db.me, is_member: db.members.includes(u.id) }));
+    },
+    async modListPlayers(q, kind) {
+      need(); const term = (q || '').trim().toLowerCase(), k = kind || 'all';
+      const mod = u => u.id === db.me, member = u => db.members.includes(u.id) || mod(u);
+      const f = db.users.filter(u => (!term || u.username.toLowerCase().includes(term)) &&
+        (k === 'all' || (k === 'banned' && isBanned(u.id)) || (k === 'mods' && mod(u)) || (k === 'waiting' && !member(u))))
+        .sort((a, b) => (b.username.toLowerCase() === term) - (a.username.toLowerCase() === term) || a.username.toLowerCase().localeCompare(b.username.toLowerCase()));
+      return { total: f.length, everyone: db.users.length, rows: f.slice(0, 1000).map(u => ({ id: u.id, username: u.username, created_at: u.created_at || null,
+        games: db.games.filter(g => g.owner_id === u.id).length, banned: isBanned(u.id), ban_reason: isBanned(u.id) ? db.bans[u.id].reason : null,
+        is_mod: mod(u), is_me: mod(u), is_member: member(u) })) };
     },
     async modBan(uid, reason) {
       need(); if (uid === db.me) throw new Error('You can\'t ban yourself.');
@@ -3052,30 +3079,55 @@ async function viewMod() {
   const gen = renderGen;
   const list = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading reports…'));
 
-  // ---------- Players: find, ban, unban, delete ----------
-  const pSearch = h('input', { class: 'inp search', type: 'search', placeholder: 'Type a player name…', 'aria-label': 'Player name', maxlength: '24', style: { flex: '1 1 220px', width: 'auto', minWidth: '0' } });
-  const pList = h('div');
+  // ---------- Players: everyone, A to Z (filter by name or kind), ban, unban, delete ----------
+  const pSearch = h('input', { class: 'inp search', type: 'search', placeholder: 'Type a name to narrow the list…', 'aria-label': 'Player name', maxlength: '24', style: { flex: '1 1 200px', width: 'auto', minWidth: '0' } });
+  const pKind = h('select', { class: 'inp', 'aria-label': 'Show', style: { flex: '0 1 auto', width: 'auto' } },
+    h('option', { value: 'all' }, 'Everyone'), h('option', { value: 'banned' }, '⛔ Banned'),
+    h('option', { value: 'waiting' }, 'Not a member yet'), h('option', { value: 'mods' }, 'Moderators'));
+  const pList = h('div', { class: 'playerlist' });
   const pHead = h('div', { class: 'small muted', style: { margin: '10px 0 2px' } });
+  const pMore = h('p', { class: 'small muted', hidden: true, style: { margin: '6px 0 0' } });
   const playersCard = h('div', { class: 'card stack', id: 'players' },
     h('h2', { style: { margin: 0 } }, 'Players'),
     h('p', { class: 'small muted', style: { margin: 0 } }, 'Banned players can still play and keep their own collections, but can\'t make games, save scores, send reports or change their name. Their games, scores and collections are hidden from everyone else. Deleting an account removes the player with all their games, scores and pictures, forever.'),
-    h('form', { class: 'row', onsubmit: e => { e.preventDefault(); findPlayers(); } }, pSearch, h('button', { class: 'btn sm', type: 'submit' }, 'Find player')),
-    pHead, pList);
-  let pTok = 0;
+    h('form', { class: 'row', onsubmit: e => { e.preventDefault(); findPlayers(); } }, pSearch, pKind),
+    pHead, pList, pMore);
+  let pTok = 0, pTimer, pLast = '';
+  pSearch.addEventListener('input', () => { clearTimeout(pTimer); pTimer = setTimeout(findPlayers, 250); });
+  pKind.addEventListener('change', () => findPlayers());
+  onCleanup(() => clearTimeout(pTimer));
   async function findPlayers() {
-    const my = ++pTok, q = pSearch.value.trim();
-    pHead.textContent = q ? 'Players matching "' + q + '"' : 'Banned players';
-    pList.replaceChildren(h('p', { class: 'muted' }, 'Searching…'));
-    let rows;
-    try { rows = await api.modFindPlayers(q); } catch (e) { if (my === pTok) pList.replaceChildren(h('p', { class: 'err' }, errText(e))); return; }
+    const my = ++pTok, q = pSearch.value.trim(), kind = pKind.value;
+    // same search as before (a refresh after Ban, Let in…): keep the list where it was scrolled to
+    const key = q + '|' + kind, keep = key === pLast ? pList.scrollTop : 0; pLast = key;
+    if (!pList.childElementCount) pList.replaceChildren(h('p', { class: 'muted' }, 'Loading players…'));
+    let res;
+    try { res = await api.modListPlayers(q, kind); } catch (e) { if (my === pTok) pList.replaceChildren(h('p', { class: 'err' }, errText(e))); return; }
     if (my !== pTok || gen !== renderGen) return;
-    if (!rows.length) { pList.replaceChildren(h('p', { class: 'muted' }, q ? 'No player has a name like that.' : 'Nobody is banned right now. ☆')); return; }
+    const rows = res.rows || [];
+    if (res.old) {   // database not updated yet: the old search
+      pHead.textContent = q ? 'Players matching "' + q + '"' : 'Banned players';
+      pMore.hidden = false; pMore.textContent = 'To see a list of everyone here, run the newest setup.sql in Supabase (SQL Editor). Until then, type a name to find a player.';
+    } else {
+      const n = res.total, words = { all: ['player', 'players'], banned: ['banned player', 'banned players'],
+        waiting: ['player waiting to be let in', 'players waiting to be let in'], mods: ['moderator', 'moderators'] }[kind] || ['player', 'players'];
+      pHead.textContent = n + ' ' + words[n === 1 ? 0 : 1] + (q ? ' matching "' + q + '"' : '') + (kind === 'all' && !q ? ', A to Z' : '');
+      pMore.hidden = !(n > rows.length);
+      pMore.textContent = n > rows.length ? 'Showing the first ' + rows.length + ' of ' + n + ' (A to Z). Type a name to find others.' : '';
+    }
+    if (!rows.length) {
+      pList.replaceChildren(h('p', { class: 'muted' }, q ? 'No player has a name like that.' :
+        { banned: 'Nobody is banned right now. ☆', waiting: 'Nobody is waiting to be let in. ☆', mods: 'No moderators found.' }[kind] || (res.old ? 'Nobody is banned right now. ☆' : 'No players yet.')));
+      return;
+    }
     pList.replaceChildren(...rows.map(playerRow));
+    pList.scrollTop = keep;
   }
   function playerRow(pl) {
-    const row = h('div', { class: 'prow' });
+    const row = h('div', { class: 'prow' + (pl.banned ? ' isbanned' : '') });
     const info = h('div', null,
-      h('div', null, h('span', { class: 'pname' }, nameLink(pl.username)), ' ',
+      h('div', null, pl.banned ? h('span', { class: 'banmark', title: 'Banned', 'aria-label': 'Banned', role: 'img' }, '⛔') : null,
+        h('span', { class: 'pname' }, nameLink(pl.username)), ' ',
         pl.banned ? h('span', { class: 'bantag' }, 'Banned') : null, ' ',
         pl.is_mod ? h('span', { class: 'tag' }, pl.is_me ? 'You (moderator)' : 'Moderator') : null, ' ',
         pl.is_member === false && !pl.is_mod ? h('span', { class: 'tag alt' }, 'Not a member yet') : null),
@@ -3096,7 +3148,7 @@ async function viewMod() {
         try { await api.modUnban(pl.id); toast(pl.username + ' is no longer banned'); findPlayers(); } catch (e) { toast(errText(e), true); busy(false); }
       } }, 'Unban'));
     } else {
-      const banBtn = h('button', { class: 'btn light sm', type: 'button' }, '⛔ Ban');
+      const banBtn = h('button', { class: 'btn light sm', type: 'button' }, 'Ban');
       banBtn.addEventListener('click', () => {
         const reason = h('input', { class: 'inp', placeholder: 'Reason (optional, the player sees it)', maxlength: '300', style: { minWidth: '220px' } });
         const yes = h('button', { class: 'btn danger sm', type: 'button' }, 'Ban ' + pl.username);
@@ -3122,7 +3174,7 @@ async function viewMod() {
     return row;
   }
   function managePlayer(name) {
-    pSearch.value = name; findPlayers();
+    pSearch.value = name; pKind.value = 'all'; findPlayers();
     playersCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -3188,7 +3240,7 @@ async function viewMod() {
       const letIn = h('button', { class: 'btn accent sm', type: 'button', title: 'Make them a member without the invite code' }, '✓ Let in');
       letIn.addEventListener('click', async () => {
         acts.querySelectorAll('button').forEach(b => { b.disabled = true; });
-        try { await api.modAddMember(pl.id); toast(pl.username + ' is now a member ☆'); loadSite(); if (pSearch.value.trim()) findPlayers(); }
+        try { await api.modAddMember(pl.id); toast(pl.username + ' is now a member ☆'); loadSite(); findPlayers(); }
         catch (e) { toast(errText(e), true); acts.querySelectorAll('button').forEach(b => { b.disabled = false; }); }
       });
       acts.append(letIn, h('button', { class: 'btn light sm', type: 'button', title: 'Ban or delete this account in the Players box', onclick: () => managePlayer(pl.username) }, 'Ban or delete…'));
