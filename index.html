@@ -238,8 +238,8 @@ textarea.inp{resize:vertical;min-height:76px}
 .gamebox.fs .stat small{font-size:.58rem}
 .gamebox.fs .stat b{font-size:.95rem}
 .gamebox.fs .fsonly{display:inline-flex;flex:none;justify-content:center}
-.gamebox.fs .stagewrap{flex:1 1 auto;min-height:0;position:relative;display:grid;place-items:center}
-.gamebox.fs .stagewrap>.stage{align-self:center;justify-self:center}
+.gamebox.fs .stagewrap{flex:1 1 auto;min-height:0;position:relative;display:block;overflow:hidden}
+.gamebox.fs .stagewrap>.stage{position:absolute;left:0;top:0;box-shadow:none;border-radius:6px}
 .gamebox.fs .overlay.flow{position:absolute;inset:0;min-height:0;overflow:auto}
 .fshint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);
   background:var(--ink);color:#fff;border-radius:999px;padding:7px 8px 7px 14px;font-family:var(--head);font-weight:600;font-size:.88rem;box-shadow:0 4px 14px rgba(74,51,85,.3)}
@@ -556,7 +556,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '20';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '21';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -1495,7 +1495,9 @@ function buildStage(g, opts) {
       tip.textContent = text; tip.style.left = (p.x * 100) + '%'; tip.style.top = (p.y * 100) + '%';
       tip.style.marginLeft = '0px'; tip.classList.remove('below'); tip.hidden = false;
       // keep the label inside the picture: slide it sideways near the edges, and show it below a dot near the top
-      const sr = stage.getBoundingClientRect(); let tr = tip.getBoundingClientRect();
+      const a = stage.getBoundingClientRect(), pr = stage.parentElement ? stage.parentElement.getBoundingClientRect() : a;
+      const sr = { left: Math.max(a.left, pr.left), right: Math.min(a.right, pr.right), top: Math.max(a.top, pr.top) };
+      let tr = tip.getBoundingClientRect();
       if (tr.top < sr.top + 2) { tip.classList.add('below'); tr = tip.getBoundingClientRect(); }
       const dx = tr.left < sr.left + 4 ? sr.left + 4 - tr.left : tr.right > sr.right - 4 ? sr.right - 4 - tr.right : 0;
       tip.style.marginLeft = dx + 'px';
@@ -1616,11 +1618,48 @@ async function viewPlay(id) {
     h('button', { type: 'button', 'aria-label': 'Hide this tip', onclick: () => { hintClosed = true; fsHint.hidden = true; } }, '✕'));
   let fsOn = false, fsNative = false, hintClosed = false;
   const PORTRAIT = window.matchMedia ? window.matchMedia('(orientation: portrait)') : { matches: false };
+  // Where the real picture is inside its frame. PurposeGames pads tall pictures out to its wide
+  // frame with see-through sides; in fullscreen we zoom in on the picture (and all its dots) instead.
+  let content = null, measured = false;
+  function measurePicture() {
+    if (measured) return; measured = true;
+    const url = safeImg(g.image_url); if (!url) return;
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      try {
+        const iw = im.naturalWidth, ih = im.naturalHeight; if (!iw || !ih) return;
+        const cw = 240, ch = Math.max(1, Math.round(cw * ih / iw));
+        const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+        const x = c.getContext('2d'); x.drawImage(im, 0, 0, cw, ch);
+        const d = x.getImageData(0, 0, cw, ch).data;   // fails (and we keep the whole frame) if the picture's site doesn't allow it
+        let x0 = cw, x1 = -1, y0 = ch, y1 = -1;
+        for (let y = 0; y < ch; y++) for (let k = 0; k < cw; k++) if (d[(y * cw + k) * 4 + 3] > 8) { if (k < x0) x0 = k; if (k > x1) x1 = k; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 < 0) return;
+        // the picture is drawn to cover the frame: turn picture positions into frame positions
+        const fw = g.img_w, fh = g.img_h, sc = Math.max(fw / iw, fh / ih), dw = iw * sc, dh = ih * sc, ox = (fw - dw) / 2, oy = (fh - dh) / 2;
+        const fx = v => (ox + v * dw) / fw, fy = v => (oy + v * dh) / fh;
+        const pad = 0.012;
+        let b = { x0: fx(x0 / cw) - pad, x1: fx((x1 + 1) / cw) + pad, y0: fy(y0 / ch) - pad, y1: fy((y1 + 1) / ch) + pad };
+        // every dot stays inside, with room for the dot itself
+        g.pins.forEach(p => { b.x0 = Math.min(b.x0, p.x - 0.03); b.x1 = Math.max(b.x1, p.x + 0.03); b.y0 = Math.min(b.y0, p.y - 0.04); b.y1 = Math.max(b.y1, p.y + 0.04); });
+        b = { x0: Math.max(0, b.x0), x1: Math.min(1, b.x1), y0: Math.max(0, b.y0), y1: Math.min(1, b.y1) };
+        if (b.x1 - b.x0 > 0.97 && b.y1 - b.y0 > 0.97) return;   // nothing worth trimming
+        content = b; fitStage();
+      } catch (e) { /* keep the whole frame */ }
+    };
+    im.src = url;
+  }
   function fitStage() {
     if (!fsOn) return;
-    const W = stageWrap.clientWidth, H = stageWrap.clientHeight, ratio = g.img_w / g.img_h;
-    S.el.style.width = Math.max(50, Math.min(W, H * ratio)) + 'px';
-    // phones held upright: suggest turning sideways when the picture is wider than tall
+    const W = stageWrap.clientWidth, H = stageWrap.clientHeight, fr = g.img_w / g.img_h;
+    const b = content || { x0: 0, x1: 1, y0: 0, y1: 1 }, bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+    // as big as possible while the picture (and all its dots) still fits; right under the strip, centred sideways
+    const Ws = Math.max(50, Math.min(W / bw, H * fr / bh)), Hs = Ws / fr;
+    S.el.style.width = Ws + 'px';
+    S.el.style.left = ((W - bw * Ws) / 2 - b.x0 * Ws) + 'px';
+    S.el.style.top = (-b.y0 * Hs) + 'px';
+    // phones held upright: suggest turning sideways when the picture itself is wider than tall
+    const ratio = (bw * g.img_w) / (bh * g.img_h);
     fsHint.hidden = hintClosed || HOVER.matches || !PORTRAIT.matches || ratio < 1.05;
   }
   const fsRO = new ResizeObserver(() => fitStage());
@@ -1629,7 +1668,7 @@ async function viewPlay(id) {
     fsOn = true;
     gameBox.classList.add('fs'); document.body.classList.add('fsopen');
     stageWrap.append(fsHint);
-    fsRO.observe(stageWrap); fitStage();
+    fsRO.observe(stageWrap); fitStage(); measurePicture();
     // real fullscreen where the browser allows it (computers, Android); iPhones get the full window instead
     const req = gameBox.requestFullscreen || gameBox.webkitRequestFullscreen;
     if (req) {
@@ -1644,7 +1683,7 @@ async function viewPlay(id) {
     if (!fsOn) return;
     fsOn = false;
     gameBox.classList.remove('fs'); document.body.classList.remove('fsopen');
-    fsRO.disconnect(); S.el.style.width = ''; fsHint.remove();
+    fsRO.disconnect(); S.el.style.width = S.el.style.left = S.el.style.top = ''; fsHint.remove();
     const cur = document.fullscreenElement || document.webkitFullscreenElement;
     if (cur === gameBox) { const ex = document.exitFullscreen || document.webkitExitFullscreen; if (ex) { const r = ex.call(document); if (r && r.catch) r.catch(() => {}); } }
     fsNative = false;
