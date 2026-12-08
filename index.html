@@ -89,6 +89,12 @@ b,strong{font-weight:800}
 .selbar .inp{width:auto}
 body.hasbar #toasts{bottom:120px}
 @media (max-width:620px){.filters .inp{flex:1 1 140px}body.hasbar #toasts{bottom:150px}}
+.ulink{color:inherit;font-weight:700;text-decoration:underline;text-decoration-color:var(--pink2);text-underline-offset:2px;cursor:pointer;border-radius:4px}
+.ulink:hover{color:var(--pink3);text-decoration-color:var(--pink3)}
+.ulink:focus-visible{outline:2px solid var(--pink3);outline-offset:1px}
+.profhead{display:flex;flex-wrap:wrap;gap:16px 22px;align-items:center}
+.bigavatar{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font-family:var(--head);font-weight:700;font-size:2.2rem;color:#fff;background:linear-gradient(135deg,var(--pink),var(--lav3));box-shadow:0 0 0 4px #fff,0 0 0 6px var(--pink2)}
+.profstats{display:flex;flex-wrap:wrap;gap:10px}
 .bantag{display:inline-block;background:var(--coral3);color:#fff;font-family:var(--head);font-weight:600;font-size:.78rem;padding:1px 9px;border-radius:999px}
 
 /* ---------- layout ---------- */
@@ -501,7 +507,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '14';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '15';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -786,13 +792,23 @@ function makeSupabaseBackend() {
     async signOut() { await sb.auth.signOut(); user = null; profile = null; },
     async resetPassword(email) { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: siteBase() }); if (error) throw error; },
     async updatePassword(pw) { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw error; },
-    async listGames({ q, sort, category, offset = 0, limit = 24 }) {
-      let qy = sb.from('games').select('id,title,category,image_url,img_w,img_h,pins,plays,chances,created_at,credit_name,source_site,owner_id,profiles(username)').eq('is_public', true);
+    async listGames({ q, sort, category, owner, offset = 0, limit = 24 }) {
+      let qy = sb.from('games').select('id,title,category,image_url,img_w,img_h,pins,plays,chances,group_same,is_public,created_at,updated_at,credit_name,source_site,owner_id,profiles(username)');
+      // a profile shows that player's games; the database only lets you see their unlisted games if they're yours
+      qy = owner ? qy.eq('owner_id', owner) : qy.eq('is_public', true);
       if (q) qy = qy.ilike('title', '%' + escLike(q) + '%');
       if (category) qy = qy.eq('category', category);
       qy = sort === 'new' ? qy.order('created_at', { ascending: false }) : qy.order('plays', { ascending: false }).order('created_at', { ascending: false });
       const { data, error } = await qy.range(offset, offset + limit - 1);
       if (error) throw error; return data.map(normGame);
+    },
+    async getProfile(name) {
+      const { data, error } = await sb.from('profiles').select('id,username,created_at').ilike('username', escLike(name || '')).limit(1);
+      if (error) throw error;
+      if (!data.length) return null;
+      const p = data[0];
+      const { data: banned } = await sb.rpc('is_banned', { uid: p.id });
+      return { id: p.id, username: p.username, created_at: p.created_at, banned: banned === true };
     },
     async getGame(id) {
       if (!/^[0-9a-f-]{36}$/i.test(id || '')) return null;
@@ -1016,8 +1032,14 @@ function makeDemoBackend() {
     async signOut() { db.me = null; save(); onChange('SIGNED_OUT'); },
     async resetPassword() { throw new Error('Password emails only work once the site is connected to Supabase.'); },
     async updatePassword() { throw new Error('Not available in demo mode.'); },
-    async listGames({ q, sort, category, offset = 0, limit = 24 }) {
-      let list = db.games.filter(g => g.is_public && !isBanned(g.owner_id));
+    async getProfile(name) {
+      const u = db.users.find(x => x.username.toLowerCase() === (name || '').toLowerCase());
+      return u ? { id: u.id, username: u.username, created_at: u.created_at || null, banned: isBanned(u.id) } : null;
+    },
+    async listGames({ q, sort, category, owner, offset = 0, limit = 24 }) {
+      let list = owner
+        ? db.games.filter(g => g.owner_id === owner && (owner === db.me || (g.is_public && !isBanned(owner))))
+        : db.games.filter(g => g.is_public && !isBanned(g.owner_id));
       if (q) list = list.filter(g => g.title.toLowerCase().includes(q.toLowerCase()));
       if (category) list = list.filter(g => g.category === category);
       list.sort(sort === 'new' ? (a, b) => (b.created_at > a.created_at ? 1 : -1) : (a, b) => b.plays - a.plays || (b.created_at > a.created_at ? 1 : -1));
@@ -1294,6 +1316,7 @@ async function render() {
       case 'mod': await viewMod(); break;
       case 'collections': await viewCollections(); break;
       case 'collection': await viewCollection(parts[1]); break;
+      case 'user': await viewProfile(parts[1]); break;
       default: await viewHome();
     }
   } catch (e) {
@@ -1319,6 +1342,18 @@ function pageTitle(text, sub, expr) {
   return h('div', { style: { marginBottom: '18px' } }, h('h1', null, text), sub ? h('p', { class: 'muted', style: { margin: 0 } }, sub) : null);
 }
 // ---- Hikari-chan helpers ----
+// A player's name that opens their profile. Inside a game card (which is itself a link) it's a
+// clickable span, because a link can't sit inside another link.
+function userHref(name) { return '#/user/' + encodeURIComponent(name); }
+function nameLink(name, inCard) {
+  if (!name || name === 'unknown') return name || 'unknown';
+  if (!inCard) return h('a', { class: 'ulink', href: userHref(name), title: 'See ' + name + '\'s profile' }, name);
+  const el = h('span', { class: 'ulink', role: 'link', tabindex: '0', title: 'See ' + name + '\'s profile' }, name);
+  const open = e => { e.preventDefault(); e.stopPropagation(); go('/user/' + encodeURIComponent(name)); };
+  el.addEventListener('click', open);
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') open(e); });
+  return el;
+}
 function hk(expr, size) { return artEl(hikariBustSVG(expr, size)); }
 function starIcon(size) { return artEl(`<svg viewBox="0 0 24 24" width="${size || 16}" height="${size || 16}" aria-hidden="true">${hkStar(12, 12, 10.5, '#ffd166', '#f0a830')}</svg>`); }
 // Hikari's speech bubble: say('happy', 64, 'text', { center: true })
@@ -1431,7 +1466,7 @@ function gameCard(g, extra, i) {
       h('div', { class: 'gthumb' }, h('img', { src: safeImg(g.image_url), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }), h('span', { class: 'gbadge' }, plural(questionCount(g), 'question'))),
       h('div', { class: 'gbody' },
         h('div', { class: 'gtitle' }, g.title),
-        h('div', { class: 'gmeta' }, 'by ', g.owner_name, ' · ', plural(g.plays, 'play'), ' · ', chanceInfo(g.chances).short),
+        h('div', { class: 'gmeta' }, 'by ', nameLink(g.owner_name, true), ' · ', plural(g.plays, 'play'), ' · ', chanceInfo(g.chances).short),
         g.credit_name ? h('div', { class: 'gmeta' }, '★ original by ', g.credit_name) : null)),
     extra || null);
 }
@@ -1587,7 +1622,7 @@ async function viewPlay(id) {
             h('li', { class: 'lbhead' }, h('span', null, '#'), h('span', null, 'Player'), h('span', null, 'Accuracy'), h('span', null, 'Time')),
             rows.map(r => h('li', { class: r.me ? 'me' : null },
               h('span', { class: 'rk r' + r.rank }, r.rank),
-              h('span', { class: 'nm', title: r.name }, r.name, r.me ? h('span', { class: 'you' }, ' you') : null),
+              h('span', { class: 'nm', title: r.name }, nameLink(r.name), r.me ? h('span', { class: 'you' }, ' you') : null),
               h('span', { class: 'acc' }, r.score + '%'),
               h('span', { class: 'tm' }, fmtTime(r.time_ms)))))
         : h('p', { class: 'muted' }, 'No scores yet. Be the first! ☆');
@@ -1704,7 +1739,7 @@ async function viewPlay(id) {
       h('div', { class: 'stack' },
         h('div', null,
           h('h1', null, g.title),
-          h('div', { class: 'row muted small', style: { gap: '8px' } }, h('span', { class: 'tag' }, g.category), h('span', { class: 'tag alt', title: rule.rule }, rule.short), g.group_same ? h('span', { class: 'tag', title: 'Dots with the same name count as one question' }, 'Same names grouped') : null, h('span', null, 'by ', h('b', null, g.owner_name)), h('span', null, '· ' + plural(total, 'question')), h('span', null, '· ' + plural(g.plays, 'play')), g.is_public ? null : h('span', { class: 'tag' }, 'Unlisted'))),
+          h('div', { class: 'row muted small', style: { gap: '8px' } }, h('span', { class: 'tag' }, g.category), h('span', { class: 'tag alt', title: rule.rule }, rule.short), g.group_same ? h('span', { class: 'tag', title: 'Dots with the same name count as one question' }, 'Same names grouped') : null, h('span', null, 'by ', nameLink(g.owner_name)), h('span', null, '· ' + plural(total, 'question')), h('span', null, '· ' + plural(g.plays, 'play')), g.is_public ? null : h('span', { class: 'tag' }, 'Unlisted'))),
         creditBox(g),
         h('div', null,
           h('div', { class: 'qbar' }, qSay,
@@ -2412,8 +2447,78 @@ function viewAccount(params) {
     h('div', { class: 'card stack u5' }, h('h2', { style: { margin: 0 } }, 'Leaving?'),
       h('p', { class: 'muted small', style: { margin: 0 } }, 'Deleting your account also deletes the games you made and your scores. Copies other people made of your games stay, with your old player name as credit.'),
       h('div', null, delBtn)),
-    h('p', { class: 'small', style: { textAlign: 'center' } }, h('a', { href: '#/privacy' }, 'What this site keeps about you'))));
+    h('p', { class: 'small', style: { textAlign: 'center' } }, h('a', { href: userHref(me.username) }, 'See my public profile'), ' · ', h('a', { href: '#/privacy' }, 'What this site keeps about you'))));
 }
+/* =====================================================================
+   VIEW: A player's profile (all the games they made or imported)
+   ===================================================================== */
+async function viewProfile(name) {
+  app.append(h('p', { class: 'muted' }, 'Loading player…'));
+  const gen = renderGen;
+  const pl = await api.getProfile(name);
+  if (gen !== renderGen) return;
+  app.replaceChildren();
+  if (!pl) { app.append(h('div', { class: 'card empty stack' }, say('shock', 72, [h('b', null, 'Player not found!'), h('div', null, 'Nobody uses the name "' + (name || '') + '". They may have changed their name or deleted their account.')], { center: true, name: false }), h('a', { class: 'btn', href: '#/' }, 'Browse games'))); return; }
+  document.title = pl.username + ' – ' + SITE_NAME;
+  const me = api.me();
+  const isMe = !!(me && me.id === pl.id);
+  const hidden = pl.banned && !isMe;   // a banned player's games are hidden from everyone but themselves
+  let all = [];
+  if (!hidden) {
+    all = await api.listGames({ owner: pl.id, sort: 'new', offset: 0, limit: 1000 });
+    if (gen !== renderGen) return;
+  }
+  const plays = all.reduce((n, g) => n + (g.plays || 0), 0);
+  const joined = pl.created_at ? new Date(pl.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : null;
+  app.append(h('div', { class: 'card stack u2', style: { marginBottom: '20px' } },
+    h('div', { class: 'profhead' },
+      h('div', { class: 'bigavatar', 'aria-hidden': 'true' }, pl.username.slice(0, 1).toUpperCase()),
+      h('div', { class: 'stack', style: { gap: '6px', flex: '1 1 240px' } },
+        h('div', { class: 'kicker' }, isMe ? '★ This is you' : '★ Player'),
+        h('h1', { style: { margin: 0 } }, pl.username),
+        h('div', { class: 'profstats' },
+          hidden ? null : h('span', { class: 'tag' }, plural(all.length, 'game')),
+          hidden ? null : h('span', { class: 'tag alt' }, plural(plays, 'play') + ' in total'),
+          joined ? h('span', { class: 'small muted' }, 'Joined ' + joined) : null,
+          pl.banned && !hidden ? h('span', { class: 'bantag' }, 'Banned') : null)),
+      isMe ? h('div', { class: 'row' }, h('a', { class: 'btn light sm', href: '#/mine' }, icon('edit', 15), 'Manage my games'), h('a', { class: 'btn light sm', href: '#/account' }, 'My account')) : null),
+    isMe && all.some(g => !g.is_public) ? h('div', { class: 'note' }, 'Only you can see your unlisted games here. Everyone else sees just your public ones.') : null,
+    isMe && pl.banned ? h('div', { class: 'note' }, 'Your account is banned, so other players can\'t see your games.') : null));
+  if (hidden) {
+    app.append(h('div', { class: 'card empty' }, say('think', 64, [h('b', null, 'This player\'s games aren\'t available.'),
+      me && me.isMod ? h('div', null, 'They\'re banned, so their games are hidden from everyone. You can unban them on the ', h('a', { href: '#/mod' }, 'Moderation page'), '.') : null], { center: true, name: false })));
+    return;
+  }
+  if (!all.length) {
+    app.append(h('div', { class: 'card empty' }, say('think', 64, [h('b', null, isMe ? 'You haven\'t made any games yet~' : pl.username + ' hasn\'t shared any games yet.'),
+      isMe ? h('div', null, h('a', { href: '#/create' }, 'Make one'), ' or ', h('a', { href: '#/import' }, 'import one'), ' ☆') : null], { center: true, name: false })));
+    return;
+  }
+  const search = h('input', { class: 'inp search', type: 'search', placeholder: 'Search ' + pl.username + '\'s games…', 'aria-label': 'Search this player\'s games' });
+  const cat = h('select', { class: 'inp', 'aria-label': 'Category' }, h('option', { value: '' }, 'All categories'), CATEGORIES.filter(c => all.some(g => g.category === c)).map(c => h('option', { value: c }, c)));
+  const sort = h('select', { class: 'inp', 'aria-label': 'Sort' }, h('option', { value: 'popular' }, 'Most played'), h('option', { value: 'new' }, 'Newest'), h('option', { value: 'old' }, 'Oldest'), h('option', { value: 'az' }, 'Title A–Z'));
+  const grid = h('div', { class: 'grid' });
+  const status = h('div');
+  app.append(h('h2', null, isMe ? 'My games' : pl.username + '\'s games'), h('div', { class: 'filters' }, search, cat, sort), status, grid);
+  const time = d => Date.parse(d || 0) || 0;
+  function draw() {
+    const q = search.value.trim().toLowerCase();
+    const list = all.filter(g => (!q || g.title.toLowerCase().includes(q)) && (!cat.value || g.category === cat.value)).sort({
+      popular: (a, b) => b.plays - a.plays || time(b.created_at) - time(a.created_at),
+      new: (a, b) => time(b.created_at) - time(a.created_at),
+      old: (a, b) => time(a.created_at) - time(b.created_at),
+      az: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })
+    }[sort.value]);
+    status.replaceChildren(list.length ? (list.length < all.length ? h('p', { class: 'small muted', style: { margin: '0 0 12px' } }, plural(list.length, 'game') + ' of ' + all.length + ' shown') : '')
+      : h('div', { class: 'card empty' }, say('think', 64, h('b', null, 'No games match that.'), { center: true, name: false })));
+    grid.replaceChildren(...list.map((g, i) => gameCard(g, isMe && !g.is_public ? h('div', { class: 'row', style: { marginTop: '8px' } }, h('span', { class: 'tag' }, 'Unlisted')) : null, i)));
+  }
+  let deb; search.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(draw, 200); });
+  onCleanup(() => clearTimeout(deb));
+  cat.addEventListener('change', draw); sort.addEventListener('change', draw);
+  draw();
+}
+
 /* =====================================================================
    VIEW: Collections
    ===================================================================== */
@@ -2427,7 +2532,7 @@ function collectionCard(c, i) {
       h('div', { class: 'gthumb' }, cover, h('span', { class: 'gbadge' }, '★ ' + plural(n, 'game'))),
       h('div', { class: 'gbody' },
         h('div', { class: 'gtitle' }, c.title),
-        h('div', { class: 'gmeta' }, 'collection by ', c.owner_name, c.is_public ? '' : ' · Private'))));
+        h('div', { class: 'gmeta' }, 'collection by ', nameLink(c.owner_name, true), c.is_public ? '' : ' · Private'))));
 }
 // the form to make or change a collection
 function collectionForm(c, onSaved, onCancel) {
@@ -2539,7 +2644,7 @@ async function viewCollection(id) {
       h('div', { class: 'stack', style: { gap: '6px', flex: '1 1 300px' } },
         h('div', { class: 'kicker' }, '★ Collection'),
         h('h1', { style: { margin: 0 } }, c.title),
-        h('div', { class: 'row muted small', style: { gap: '8px' } }, h('span', null, 'by ', h('b', null, c.owner_name)), h('span', null, '·'), countEl,
+        h('div', { class: 'row muted small', style: { gap: '8px' } }, h('span', null, 'by ', nameLink(c.owner_name)), h('span', null, '·'), countEl,
           h('span', { class: 'tag' }, c.is_public ? 'Public' : 'Private'))),
       actions),
     c.description ? h('p', { style: { margin: 0 } }, c.description) : null,
@@ -2613,7 +2718,7 @@ async function viewMod() {
   function playerRow(pl) {
     const row = h('div', { class: 'prow' });
     const info = h('div', null,
-      h('div', null, h('span', { class: 'pname' }, pl.username), ' ',
+      h('div', null, h('span', { class: 'pname' }, nameLink(pl.username)), ' ',
         pl.banned ? h('span', { class: 'bantag' }, 'Banned') : null, ' ',
         pl.is_mod ? h('span', { class: 'tag' }, pl.is_me ? 'You (moderator)' : 'Moderator') : null),
       h('div', { class: 'small muted' }, plural(Number(pl.games) || 0, 'game'),
@@ -2703,13 +2808,13 @@ async function viewMod() {
           h('div', null,
             h('h2', { style: { margin: 0 } }, h('a', { href: playLink }, it.title)),
             h('div', { class: 'row small muted', style: { gap: '8px' } },
-              h('span', null, 'by ', h('b', null, it.owner_name)),
+              h('span', null, 'by ', nameLink(it.owner_name)),
               h('span', { class: 'modtag' }, plural(it.report_count, 'report')),
               it.is_public ? null : h('span', { class: 'tag' }, 'Unlisted'))),
           h('ul', { class: 'small' }, (it.reports || []).map(r => h('li', null,
             h('b', null, reasonLabel(r.reason)),
             r.details ? [': ', h('span', null, '"' + r.details + '"')] : null,
-            h('span', { class: 'muted' }, ' · from ' + (r.reporter || 'a deleted player') + (r.at ? ' · ' + new Date(r.at).toLocaleDateString() : ''))))),
+            h('span', { class: 'muted' }, ' · from ', r.reporter ? nameLink(r.reporter) : 'a deleted player', r.at ? ' · ' + new Date(r.at).toLocaleDateString() : '')))),
           h('div', { class: 'row' }, h('a', { class: 'btn light sm', href: playLink }, 'Open game'), keepBtn, delBtn,
             h('button', { class: 'btn light sm', type: 'button', onclick: () => managePlayer(it.owner_name) }, 'Ban or delete creator…')))));
       return card;
