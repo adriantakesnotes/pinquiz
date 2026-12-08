@@ -78,6 +78,17 @@ b,strong{font-weight:800}
 .colpick label:hover{background:var(--pink1)}
 .colpick input{width:18px;height:18px;accent-color:var(--pink3)}
 .colhead{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-start;justify-content:space-between}
+.selwrap{position:relative}
+.selbox{position:absolute;top:9px;left:9px;z-index:3;width:30px;height:30px;display:grid;place-items:center;background:#fff;border-radius:10px;box-shadow:0 0 0 2px var(--c2),0 2px 0 var(--c2);cursor:pointer}
+.selbox input{width:19px;height:19px;margin:0;accent-color:var(--pink3);cursor:pointer}
+.selwrap .gbadge{left:auto;right:8px}
+.selwrap.picked .gcard{outline:4px solid var(--pink3);outline-offset:3px}
+.selbar{position:sticky;bottom:12px;z-index:20;margin-top:22px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:#fff;border:2.4px solid var(--pink2);border-radius:20px;padding:12px 16px;box-shadow:0 6px 0 var(--pink1),0 8px 24px rgba(74,51,85,.12)}
+.selbar .count{font-family:var(--head);font-weight:700;color:var(--pink3)}
+.selbar .grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.selbar .inp{width:auto}
+body.hasbar #toasts{bottom:120px}
+@media (max-width:620px){.filters .inp{flex:1 1 140px}body.hasbar #toasts{bottom:150px}}
 .bantag{display:inline-block;background:var(--coral3);color:#fff;font-family:var(--head);font-weight:600;font-size:.78rem;padding:1px 9px;border-radius:999px}
 
 /* ---------- layout ---------- */
@@ -489,7 +500,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '11';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '12';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -902,7 +913,9 @@ function makeSupabaseBackend() {
     async addToCollection(cid, gid) {
       need();
       const { error } = await sb.from('collection_games').insert({ collection_id: cid, game_id: gid });
-      if (error && error.code !== '23505') throw error;
+      if (error && error.code === '23505') return false;   // already in this collection
+      if (error) throw error;
+      return true;
     },
     async removeFromCollection(cid, gid) {
       need();
@@ -1115,11 +1128,11 @@ function makeDemoBackend() {
     async addToCollection(cid, gid) {
       const c = myCol(cid);
       if (!db.games.some(g => g.id === gid)) throw new Error('Game not found');
-      if (db.colGames.some(x => x.collection_id === cid && x.game_id === gid)) return;
+      if (db.colGames.some(x => x.collection_id === cid && x.game_id === gid)) return false;
       const mine = db.colGames.filter(x => x.collection_id === cid);
       if (mine.length >= 500) throw new Error('A collection can hold up to 500 games.');
       db.colGames.push({ collection_id: cid, game_id: gid, position: mine.length ? Math.max(...mine.map(x => x.position)) + 1 : 0 });
-      c.updated_at = new Date().toISOString(); save();
+      c.updated_at = new Date().toISOString(); save(); return true;
     },
     async removeFromCollection(cid, gid) { myCol(cid); db.colGames = db.colGames.filter(x => !(x.collection_id === cid && x.game_id === gid)); save(); },
     async moveInCollection(cid, gid, dir) {
@@ -1587,7 +1600,10 @@ async function viewPlay(id) {
       cb.addEventListener('change', async () => {
         cb.disabled = true;
         try {
-          if (cb.checked) { await api.addToCollection(c.id, g.id); toast('Added to "' + c.title + '" ☆'); }
+          if (cb.checked) {
+            if (await api.addToCollection(c.id, g.id)) toast('Added to "' + c.title + '" ☆');
+            else toast('"' + g.title + '" is already in "' + c.title + '"');
+          }
           else { await api.removeFromCollection(c.id, g.id); toast('Removed from "' + c.title + '"'); }
         } catch (e) { cb.checked = !cb.checked; toast(errText(e), true); }
         cb.disabled = false;
@@ -1959,17 +1975,168 @@ async function viewEditor(id) {
 async function viewMine() {
   const me = api.me();
   if (!me) { needLogin('/mine'); return; }
-  app.append(h('div', { class: 'mine-head' }, h('div', null, h('h1', null, 'My games'), h('p', null, 'Games you made, copied or imported.')),
+  app.append(h('div', { class: 'mine-head' }, h('div', null, h('h1', null, 'My games'), h('p', null, 'Games you made, copied or imported. Tick the box on a game to pick it (Shift-click to pick a whole row of games).')),
     h('div', { class: 'row' }, h('a', { class: 'btn accent', href: '#/create' }, '+ Make a game'), h('a', { class: 'btn ghost', href: '#/import' }, 'Import'))));
-  const grid = h('div', { class: 'grid' }); app.append(grid);
   const gen = renderGen;
-  const list = await api.myGames();
+  const all = await api.myGames();
   if (gen !== renderGen) return;
-  if (!list.length) { grid.replaceWith(h('div', { class: 'card empty' }, say('think', 72, [h('b', null, 'You haven\'t made any games yet~'), h('div', null, h('a', { href: '#/create' }, 'Make one'), ' or ', h('a', { href: '#/import' }, 'import one'), ' ☆')], { center: true, name: false }))); return; }
-  list.forEach((g, i) => grid.append(gameCard(g, h('div', { class: 'row', style: { marginTop: '10px' } },
-    h('a', { class: 'btn sm light', href: '#/edit/' + encodeURIComponent(g.id) }, icon('edit', 15), 'Edit'),
-    h('button', { class: 'btn sm light', onclick: () => downloadJSON(fileName(g.title) + '.pinquiz.json', gameFile(g)) }, icon('dl', 15), 'File'),
-    g.is_public ? null : h('span', { class: 'tag' }, 'Unlisted')))));
+  if (!all.length) { app.append(h('div', { class: 'card empty' }, say('think', 72, [h('b', null, 'You haven\'t made any games yet~'), h('div', null, h('a', { href: '#/create' }, 'Make one'), ' or ', h('a', { href: '#/import' }, 'import one'), ' ☆')], { center: true, name: false }))); return; }
+
+  // ---- search, category and sort (like Browse) ----
+  const search = h('input', { class: 'inp search', type: 'search', placeholder: 'Search my games…', 'aria-label': 'Search my games' });
+  const cat = h('select', { class: 'inp', 'aria-label': 'Category' }, h('option', { value: '' }, 'All categories'), CATEGORIES.map(c => h('option', { value: c }, c)));
+  const vis = h('select', { class: 'inp', 'aria-label': 'Visibility' }, h('option', { value: '' }, 'Public and unlisted'), h('option', { value: 'public' }, 'Public only'), h('option', { value: 'unlisted' }, 'Unlisted only'));
+  const sort = h('select', { class: 'inp', 'aria-label': 'Sort' },
+    h('option', { value: 'edited' }, 'Recently edited'), h('option', { value: 'new' }, 'Newest'), h('option', { value: 'old' }, 'Oldest'),
+    h('option', { value: 'popular' }, 'Most played'), h('option', { value: 'az' }, 'Title A–Z'));
+  const grid = h('div', { class: 'grid' });
+  const status = h('div');
+  const bar = h('div', { class: 'selbar', hidden: true });
+  app.append(h('div', { class: 'filters' }, search, cat, vis, sort), status, grid, bar);
+
+  let list = all.slice();          // games in the order shown
+  const picked = new Set();        // ids of ticked games
+  let lastClicked = -1;            // for Shift-click
+  let shiftHeld = false;           // (clicks on the edge of the box don't carry the Shift key, so remember it)
+  const keyWatch = e => { shiftHeld = e.shiftKey; };
+  window.addEventListener('keydown', keyWatch); window.addEventListener('keyup', keyWatch);
+  onCleanup(() => { window.removeEventListener('keydown', keyWatch); window.removeEventListener('keyup', keyWatch); });
+  const time = d => Date.parse(d || 0) || 0;
+  function shown() {
+    const q = search.value.trim().toLowerCase();
+    const out = all.filter(g => (!q || g.title.toLowerCase().includes(q)) && (!cat.value || g.category === cat.value)
+      && (!vis.value || (vis.value === 'public') === g.is_public));
+    const by = {
+      edited: (a, b) => time(b.updated_at) - time(a.updated_at),
+      new: (a, b) => time(b.created_at) - time(a.created_at),
+      old: (a, b) => time(a.created_at) - time(b.created_at),
+      popular: (a, b) => b.plays - a.plays || time(b.created_at) - time(a.created_at),
+      az: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })
+    }[sort.value];
+    return out.sort(by);
+  }
+  function draw() {
+    list = shown();
+    for (const id of [...picked]) if (!list.some(g => g.id === id)) picked.delete(id);   // never act on games you can't see
+    lastClicked = -1;
+    status.replaceChildren(list.length ? h('p', { class: 'small muted', style: { margin: '0 0 12px' } }, plural(list.length, 'game') + (list.length < all.length ? ' of ' + all.length + ' shown' : ''))
+      : h('div', { class: 'card empty' }, say('think', 64, h('b', null, 'No games match that.'), { center: true, name: false })));
+    grid.replaceChildren(...list.map((g, i) => {
+      const cb = h('input', { type: 'checkbox', 'aria-label': 'Pick ' + g.title });
+      cb.checked = picked.has(g.id);
+      const card = gameCard(g, h('div', { class: 'row', style: { marginTop: '10px' } },
+        h('a', { class: 'btn sm light', href: '#/edit/' + encodeURIComponent(g.id) }, icon('edit', 15), 'Edit'),
+        h('button', { class: 'btn sm light', onclick: () => downloadJSON(fileName(g.title) + '.pinquiz.json', gameFile(g)) }, icon('dl', 15), 'File'),
+        g.is_public ? null : h('span', { class: 'tag' }, 'Unlisted')), i);
+      card.classList.add('selwrap');
+      if (cb.checked) card.classList.add('picked');
+      card.prepend(h('label', { class: 'selbox', title: 'Pick this game' }, cb));
+      cb.addEventListener('click', e => {
+        const on = cb.checked;
+        if ((e.shiftKey || shiftHeld) && lastClicked >= 0 && lastClicked !== i) {   // Shift-click: pick everything in between
+          const [a, b] = lastClicked < i ? [lastClicked, i] : [i, lastClicked];
+          for (let k = a; k <= b; k++) { if (on) picked.add(list[k].id); else picked.delete(list[k].id); }
+          syncBoxes();
+        } else { if (on) picked.add(g.id); else picked.delete(g.id); card.classList.toggle('picked', on); }
+        lastClicked = i;
+        drawBar();
+      });
+      return card;
+    }));
+    drawBar();
+  }
+  function syncBoxes() {
+    [...grid.children].forEach((card, k) => {
+      const on = picked.has(list[k].id);
+      card.querySelector('.selbox input').checked = on; card.classList.toggle('picked', on);
+    });
+  }
+
+  // ---- the action bar for picked games ----
+  let barMode = '';   // '' | 'collection' | 'delete'
+  onCleanup(() => document.body.classList.remove('hasbar'));
+  function drawBar() {
+    const n = picked.size;
+    document.body.classList.toggle('hasbar', n > 0 || list.length > 0);
+    const allPicked = list.length > 0 && list.every(g => picked.has(g.id));
+    const selectAll = h('button', { class: 'btn light sm', type: 'button', onclick: () => {
+      if (allPicked) picked.clear(); else list.forEach(g => picked.add(g.id));
+      syncBoxes(); drawBar();
+    } }, allPicked ? 'Unpick all' : 'Pick all ' + list.length);
+    if (!n) { barMode = ''; bar.hidden = list.length === 0; bar.replaceChildren(h('span', { class: 'small muted' }, 'Tick games to add them to a collection or delete them.'), selectAll); return; }
+    bar.hidden = false;
+    const head = h('div', { class: 'grp' }, h('span', { class: 'count' }, plural(n, 'game') + ' picked'), selectAll,
+      h('button', { class: 'btn light sm', type: 'button', onclick: () => { picked.clear(); syncBoxes(); drawBar(); } }, 'Clear'));
+    if (barMode === 'collection') { bar.replaceChildren(head, collectionPicker()); return; }
+    if (barMode === 'delete') { bar.replaceChildren(head, deleteConfirm()); return; }
+    bar.replaceChildren(head, h('div', { class: 'grp' },
+      h('button', { class: 'btn accent sm', type: 'button', onclick: () => { barMode = 'collection'; drawBar(); } }, '☆ Add to collection'),
+      h('button', { class: 'btn danger sm', type: 'button', onclick: () => { barMode = 'delete'; drawBar(); } }, icon('trash', 15), 'Delete')));
+  }
+  function collectionPicker() {
+    const box = h('div', { class: 'grp' }, h('span', { class: 'small muted' }, 'Loading your collections…'));
+    (async () => {
+      let mine;
+      try { mine = await api.myCollections(null); } catch (e) { box.replaceChildren(h('span', { class: 'err' }, errText(e))); return; }
+      const pickCol = h('select', { class: 'inp', 'aria-label': 'Collection' },
+        mine.map(c => h('option', { value: c.id }, c.title + (c.is_public ? '' : ' (private)'))),
+        h('option', { value: '__new' }, '+ New collection…'));
+      const name = h('input', { class: 'inp', placeholder: 'New collection name', maxlength: '80', hidden: mine.length ? true : null });
+      if (!mine.length) pickCol.value = '__new';
+      pickCol.addEventListener('change', () => { name.hidden = pickCol.value !== '__new'; if (!name.hidden) name.focus(); });
+      const go2 = h('button', { class: 'btn accent sm', type: 'button' }, 'Add ' + plural(picked.size, 'game'));
+      go2.addEventListener('click', async () => {
+        const ids = list.filter(g => picked.has(g.id)).map(g => g.id);   // in the order shown
+        let cid = pickCol.value, ctitle = (mine.find(c => c.id === cid) || {}).title;
+        go2.disabled = true;
+        try {
+          if (cid === '__new') {
+            const t = name.value.trim();
+            if (!t) { name.focus(); go2.disabled = false; return; }
+            const c = await api.saveCollection({ title: t, is_public: true }); cid = c.id; ctitle = t;
+          }
+          let done = 0; const already = [];
+          for (const id of ids) {
+            go2.textContent = 'Adding ' + (++done) + ' of ' + ids.length + '…';
+            if (!(await api.addToCollection(cid, id))) already.push(all.find(g => g.id === id).title);
+          }
+          const added = ids.length - already.length;
+          if (added) toast(plural(added, 'game') + ' added to "' + ctitle + '" ☆');
+          if (already.length === 1) toast('"' + already[0] + '" is already in "' + ctitle + '", so it wasn\'t added again.');
+          else if (already.length) toast(plural(already.length, 'game') + ' were already in "' + ctitle + '", so they weren\'t added again.');
+          picked.clear(); barMode = ''; syncBoxes(); drawBar();
+        } catch (e) { toast(errText(e), true); go2.disabled = false; go2.textContent = 'Add ' + plural(picked.size, 'game'); }
+      });
+      box.replaceChildren(pickCol, name, go2, h('button', { class: 'btn light sm', type: 'button', onclick: () => { barMode = ''; drawBar(); } }, 'Cancel'));
+      if (!mine.length) name.focus();
+    })();
+    return box;
+  }
+  function deleteConfirm() {
+    const n = picked.size;
+    const yes = h('button', { class: 'btn danger sm armed', type: 'button' }, icon('trash', 15), 'Yes, delete ' + plural(n, 'game') + ' forever');
+    yes.addEventListener('click', async () => {
+      const gone = list.filter(g => picked.has(g.id));
+      yes.disabled = true;
+      let done = 0, failed = 0;
+      for (const g of gone) {
+        yes.lastChild.textContent = 'Deleting ' + (++done) + ' of ' + gone.length + '…';
+        try { await api.deleteGame(g); const k = all.findIndex(x => x.id === g.id); if (k >= 0) all.splice(k, 1); picked.delete(g.id); }
+        catch (e) { failed++; }
+      }
+      toast(failed ? (gone.length - failed) + ' deleted, ' + failed + ' could not be deleted' : plural(gone.length, 'game') + ' deleted', !!failed);
+      barMode = '';
+      if (!all.length) { render(); return; }
+      draw();
+    });
+    return h('div', { class: 'grp' }, h('span', { class: 'small', style: { color: 'var(--coral3)', fontWeight: 700 } }, 'Their scores go too, and they\'re taken out of any collections. This can\'t be undone.'),
+      yes, h('button', { class: 'btn light sm', type: 'button', onclick: () => { barMode = ''; drawBar(); } }, 'Cancel'));
+  }
+
+  let deb; search.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(draw, 200); });
+  onCleanup(() => clearTimeout(deb));
+  [cat, vis, sort].forEach(x => x.addEventListener('change', draw));
+  draw();
 }
 
 /* =====================================================================
