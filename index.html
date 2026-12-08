@@ -71,6 +71,13 @@ b,strong{font-weight:800}
 .prow:first-child{border-top:0}
 .prow .pname{font-family:var(--head);font-weight:700;font-size:1.08rem}
 .prow .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ccard .gcard{box-shadow:4px 4px 0 var(--c2),9px 9px 0 -2px #fff,9px 9px 0 0 var(--c2)}
+.ccover-empty{width:100%;height:100%;display:grid;place-items:center}
+.colpick{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto}
+.colpick label{display:flex;gap:10px;align-items:center;padding:6px 4px;border-radius:10px;cursor:pointer;font-weight:700}
+.colpick label:hover{background:var(--pink1)}
+.colpick input{width:18px;height:18px;accent-color:var(--pink3)}
+.colhead{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-start;justify-content:space-between}
 .bantag{display:inline-block;background:var(--coral3);color:#fff;font-family:var(--head);font-weight:600;font-size:.78rem;padding:1px 9px;border-radius:999px}
 
 /* ---------- layout ---------- */
@@ -136,7 +143,7 @@ textarea.inp{resize:vertical;min-height:76px}
 /* ---------- home ---------- */
 .hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;align-items:center;margin-bottom:22px;
   background:linear-gradient(135deg,var(--pink2),#fff 62%,var(--lav1));border:3px solid var(--pink);border-radius:30px;padding:24px 28px 20px;box-shadow:5px 5px 0 var(--pink2)}
-.hero .kicker{font-family:var(--head);font-weight:600;font-size:.95rem;color:var(--lav3);text-transform:uppercase;letter-spacing:.06em}
+.hero .kicker,.kicker{font-family:var(--head);font-weight:600;font-size:.95rem;color:var(--lav3);text-transform:uppercase;letter-spacing:.06em}
 .hero h1{font-size:clamp(1.8rem,3.6vw,2.6rem);text-shadow:2px 2px 0 #fff,4px 4px 0 var(--pink2)}
 .hero .bubble{margin-top:12px;max-width:560px;font-size:1.02rem}
 .bubble.r::before{left:auto;right:-13px;border-right:0;border-left:13px solid var(--c)}
@@ -482,7 +489,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '9';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '11';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -607,6 +614,13 @@ function errText(e) {
   if (/duplicate key|profiles_username_lower|already taken/i.test(m)) return 'That name is already taken. Please pick another.';
   if (/profiles_username_format/i.test(m)) return 'Names can only use letters, numbers, - and _ (3 to 24 characters).';
   return m;
+}
+function normCollection(r) {
+  if (!r) return null;
+  let games = r.games;
+  if (typeof games === 'string') { try { games = JSON.parse(games); } catch (e) { games = []; } }
+  return { id: r.id, title: r.title || 'Untitled collection', description: r.description || '', is_public: r.is_public !== false,
+    owner_id: r.owner_id, owner_name: r.owner_name || 'unknown', games: (games || []).map(normGame).filter(Boolean) };
 }
 function normGame(r) {
   if (!r) return null;
@@ -856,6 +870,48 @@ function makeSupabaseBackend() {
       const { data: paths, error } = await sb.rpc('mod_delete_player', { uid });
       if (error) throw error;
       if (paths && paths.length) await sb.storage.from('game-images').remove(paths).catch(() => {});
+    },
+    // ---- collections ----
+    async listCollections({ q, offset = 0, limit = 24 }) {
+      const { data, error } = await sb.rpc('list_collections', { q: q || '', lim: limit, off: offset });
+      if (error) throw error; return data || [];
+    },
+    async getCollection(id) {
+      if (!/^[0-9a-f-]{36}$/i.test(id || '')) return null;
+      const { data, error } = await sb.rpc('get_collection', { cid: id });
+      if (error) throw error; return normCollection(data);
+    },
+    async myCollections(gameId) {
+      need();
+      const { data, error } = await sb.rpc('my_collections', { gid: gameId || null });
+      if (error) throw error; return data || [];
+    },
+    async saveCollection(c) {
+      need();
+      const f = { title: c.title, description: c.description || '', is_public: c.is_public !== false };
+      const q = c.id ? sb.from('collections').update(f).eq('id', c.id) : sb.from('collections').insert(f);
+      const { data, error } = await q.select().single();
+      if (error) throw error; return data;
+    },
+    async deleteCollection(id) {
+      need();
+      const { data, error } = await sb.from('collections').delete().eq('id', id).select('id');
+      if (error) throw error;
+      if (!data || !data.length) throw new Error('That collection could not be deleted.');
+    },
+    async addToCollection(cid, gid) {
+      need();
+      const { error } = await sb.from('collection_games').insert({ collection_id: cid, game_id: gid });
+      if (error && error.code !== '23505') throw error;
+    },
+    async removeFromCollection(cid, gid) {
+      need();
+      const { error } = await sb.from('collection_games').delete().eq('collection_id', cid).eq('game_id', gid);
+      if (error) throw error;
+    },
+    async moveInCollection(cid, gid, dir) {
+      const { error } = await sb.rpc('collection_move', { cid, gid, dir });
+      if (error) throw error;
     }
   };
 }
@@ -870,6 +926,29 @@ function makeDemoBackend() {
   if (!db || !Array.isArray(db.games)) db = seedDemo();
   if (!Array.isArray(db.reports)) db.reports = [];
   if (!db.bans || typeof db.bans !== 'object') db.bans = {};
+  if (!Array.isArray(db.collections)) db.collections = [];
+  if (!Array.isArray(db.colGames)) db.colGames = [];
+  // remove collection entries whose game or collection is gone
+  function tidyCollections() {
+    db.collections = db.collections.filter(c => db.users.some(u => u.id === c.owner_id));
+    db.colGames = db.colGames.filter(x => db.games.some(g => g.id === x.game_id) && db.collections.some(c => c.id === x.collection_id));
+  }
+  function colGamesOf(c) {
+    return db.colGames.filter(x => x.collection_id === c.id).sort((a, b) => a.position - b.position)
+      .map(x => db.games.find(g => g.id === x.game_id))
+      .filter(g => g && (db.me || (g.is_public && !isBanned(g.owner_id))));
+  }
+  function colSummary(c, gid) {
+    const games = colGamesOf(c);
+    return { id: c.id, title: c.title, is_public: c.is_public, updated_at: c.updated_at, owner_name: ownerName(c.owner_id), game_count: games.length,
+      cover: games[0] ? games[0].image_url : null, has_game: gid ? db.colGames.some(x => x.collection_id === c.id && x.game_id === gid) : false };
+  }
+  function myCol(cid) {
+    need();
+    const c = db.collections.find(x => x.id === cid);
+    if (!c || c.owner_id !== db.me) throw new Error('You can only change your own collections.');
+    return c;
+  }
   const isBanned = id => !!db.bans[id];
   function notBanned() { if (isBanned(db.me)) throw new Error('Your account is banned, so you can\'t do that.'); }
   let warned = false;
@@ -905,6 +984,7 @@ function makeDemoBackend() {
       const gone = new Set(db.games.filter(g => g.owner_id === id).map(g => g.id));
       db.games = db.games.filter(g => g.owner_id !== id); db.scores = db.scores.filter(x => x.user_id !== id);
       db.reports = db.reports.filter(r => r.reporter_id !== id && !gone.has(r.game_id));
+      db.collections = db.collections.filter(c => c.owner_id !== id); tidyCollections();
       db.users = db.users.filter(x => x.id !== id); db.me = null; save(); onChange('SIGNED_OUT');
     },
     async usernameTaken(n) { return db.users.some(u => u.username.toLowerCase() === n.toLowerCase()); },
@@ -946,7 +1026,7 @@ function makeDemoBackend() {
     },
     async deleteGame(g) {
       need(); const cur = db.games.find(x => x.id === g.id); if (!cur || cur.owner_id !== db.me) return;
-      db.games = db.games.filter(x => x.id !== g.id); db.scores = db.scores.filter(s => s.game_id !== g.id); db.reports = db.reports.filter(r => r.game_id !== g.id); save();
+      db.games = db.games.filter(x => x.id !== g.id); db.scores = db.scores.filter(s => s.game_id !== g.id); db.reports = db.reports.filter(r => r.game_id !== g.id); tidyCollections(); save();
     },
     async uploadImage(blob) { need(); return { url: await blobToDataUrl(blob), path: null }; },
     async removeImage() {},
@@ -983,7 +1063,7 @@ function makeDemoBackend() {
     async modDismiss(gameId) { need(); db.reports = db.reports.filter(r => r.game_id !== gameId); save(); },
     async modDeleteGame(gameId) {
       need(); if (!db.games.some(g => g.id === gameId)) throw new Error('That game was already deleted.');
-      db.games = db.games.filter(g => g.id !== gameId); db.scores = db.scores.filter(s => s.game_id !== gameId); db.reports = db.reports.filter(r => r.game_id !== gameId); save();
+      db.games = db.games.filter(g => g.id !== gameId); db.scores = db.scores.filter(s => s.game_id !== gameId); db.reports = db.reports.filter(r => r.game_id !== gameId); tidyCollections(); save();
     },
     async modFindPlayers(q) {
       need(); const term = (q || '').trim().toLowerCase();
@@ -1005,7 +1085,49 @@ function makeDemoBackend() {
       db.games = db.games.filter(g => g.owner_id !== uid);
       db.scores = db.scores.filter(x => x.user_id !== uid && !gone.has(x.game_id));
       db.reports = db.reports.filter(r => r.reporter_id !== uid && !gone.has(r.game_id));
-      db.users = db.users.filter(u => u.id !== uid); delete db.bans[uid]; save();
+      db.users = db.users.filter(u => u.id !== uid); delete db.bans[uid]; tidyCollections(); save();
+    },
+    async listCollections({ q, offset = 0, limit = 24 }) {
+      const term = (q || '').trim().toLowerCase();
+      return db.collections.filter(c => c.is_public && !isBanned(c.owner_id) && (!term || c.title.toLowerCase().includes(term)))
+        .sort((a, b) => (b.updated_at > a.updated_at ? 1 : -1)).slice(offset, offset + limit).map(c => colSummary(c));
+    },
+    async getCollection(id) {
+      const c = db.collections.find(x => x.id === id);
+      if (!c || !((c.is_public && !isBanned(c.owner_id)) || db.me)) return null;
+      return normCollection(Object.assign({}, c, { owner_name: ownerName(c.owner_id), games: colGamesOf(c).map(g => Object.assign({}, g, { owner_name: ownerName(g.owner_id) })) }));
+    },
+    async myCollections(gid) { need(); return db.collections.filter(c => c.owner_id === db.me).sort((a, b) => (b.updated_at > a.updated_at ? 1 : -1)).map(c => colSummary(c, gid)); },
+    async saveCollection(c) {
+      need();
+      const title = (c.title || '').trim(), now = new Date().toISOString();
+      if (!title || title.length > 80) throw new Error('Please give your collection a name (up to 80 characters).');
+      const f = { title, description: (c.description || '').slice(0, 500), is_public: c.is_public !== false, updated_at: now };
+      if (c.id) { const cur = myCol(c.id); Object.assign(cur, f); save(); return cur; }
+      if (db.collections.filter(x => x.owner_id === db.me).length >= 100) throw new Error('You can have up to 100 collections.');
+      const row = Object.assign({ id: uid(), owner_id: db.me, created_at: now }, f); db.collections.push(row); save(); return row;
+    },
+    async deleteCollection(id) {
+      need(); const c = db.collections.find(x => x.id === id);
+      if (!c || (c.owner_id !== db.me && !this.me().isMod)) throw new Error('That collection could not be deleted.');
+      db.collections = db.collections.filter(x => x.id !== id); tidyCollections(); save();
+    },
+    async addToCollection(cid, gid) {
+      const c = myCol(cid);
+      if (!db.games.some(g => g.id === gid)) throw new Error('Game not found');
+      if (db.colGames.some(x => x.collection_id === cid && x.game_id === gid)) return;
+      const mine = db.colGames.filter(x => x.collection_id === cid);
+      if (mine.length >= 500) throw new Error('A collection can hold up to 500 games.');
+      db.colGames.push({ collection_id: cid, game_id: gid, position: mine.length ? Math.max(...mine.map(x => x.position)) + 1 : 0 });
+      c.updated_at = new Date().toISOString(); save();
+    },
+    async removeFromCollection(cid, gid) { myCol(cid); db.colGames = db.colGames.filter(x => !(x.collection_id === cid && x.game_id === gid)); save(); },
+    async moveInCollection(cid, gid, dir) {
+      myCol(cid);
+      const list = db.colGames.filter(x => x.collection_id === cid).sort((a, b) => a.position - b.position);
+      const i = list.findIndex(x => x.game_id === gid), j = i + (dir < 0 ? -1 : 1);
+      if (i < 0 || j < 0 || j >= list.length) return;
+      const t = list[i].position; list[i].position = list[j].position; list[j].position = t; save();
     }
   };
 }
@@ -1061,6 +1183,8 @@ function seedDemo() {
   const t0 = Date.now();
   return {
     me: null,
+    collections: [{ id: 'demo-col', owner_id: team.id, title: 'Science starter pack', description: 'Two easy science quizzes to begin with.', is_public: true, created_at: new Date(t0).toISOString(), updated_at: new Date(t0).toISOString() }],
+    colGames: [{ collection_id: 'demo-col', game_id: 'demo-solar', position: 0 }, { collection_id: 'demo-col', game_id: 'demo-rainbow', position: 1 }],
     reports: [{ game_id: 'demo-rainbow', reporter_id: 'demo-leo', reason: 'broken', details: 'The Violet dot looks a little off to me.', at: new Date(t0 - 600000).toISOString() }],
     users: [team, { id: 'demo-ava', username: 'AvaMaps', email: 'ava@example.com' }, { id: 'demo-leo', username: 'Leo_K', email: 'leo@example.com' }, { id: 'demo-mia', username: 'MiaQuiz', email: 'mia@example.com' }],
     // sample leaderboard entries so the demo isn't empty
@@ -1089,7 +1213,7 @@ function runCleanups() { const c = cleanups; cleanups = []; c.forEach(fn => { tr
 function renderHeader(active) {
   document.getElementById('sitename').textContent = SITE_NAME;
   const me = api && api.me();
-  const links = [['', 'Browse'], ['create', 'Create'], ['import', 'Import'], ['mine', 'My games']];
+  const links = [['', 'Browse'], ['create', 'Create'], ['import', 'Import'], ['mine', 'My games'], ['collections', 'Collections']];
   if (me && me.isMod) links.push(['mod', 'Moderation']);
   const nav = document.getElementById('nav');
   nav.replaceChildren(...links.map(([p, t]) => h('a', { href: '#/' + p, class: active === p ? 'on' : null }, t, p === 'mod' ? modBadge : null)));
@@ -1098,7 +1222,7 @@ function renderHeader(active) {
   if (me && me.banned) {
     bb.firstChild.replaceChildren(h('b', null, 'Your account has been banned by a moderator. '),
       me.banReason ? ['Reason: "', me.banReason, '". '] : null,
-      'You can still play games, but you can\'t make games, save scores or send reports.');
+      'You can still play games and use your collections, but you can\'t make games, save scores or send reports, and nothing you made is shown to others.');
     bb.hidden = false;
   } else bb.hidden = true;
   const ub = document.getElementById('userbox');
@@ -1135,7 +1259,7 @@ async function render() {
   const { parts, params } = parseHash();
   const v = parts[0] || '';
   currentView = v;
-  renderHeader(v);
+  renderHeader(v === 'collection' ? 'collections' : v);
   document.title = SITE_NAME;
   app.replaceChildren();
   window.scrollTo(0, 0);
@@ -1154,6 +1278,8 @@ async function render() {
       case 'account': viewAccount(params); break;
       case 'privacy': viewPrivacy(); break;
       case 'mod': await viewMod(); break;
+      case 'collections': await viewCollections(); break;
+      case 'collection': await viewCollection(parts[1]); break;
       default: await viewHome();
     }
   } catch (e) {
@@ -1441,12 +1567,57 @@ async function viewPlay(id) {
     } catch (e) { board.replaceChildren(h('p', { class: 'muted' }, 'Could not load the leaderboard.')); }
   }
 
+  // ---- Add this game to a collection ----
+  const colArea = h('div');
+  const colBtn = h('button', { class: 'btn light sm', type: 'button' }, '☆ Add to collection');
+  colBtn.addEventListener('click', () => {
+    if (!api.me()) { go('/login?next=' + encodeURIComponent('/play/' + g.id)); return; }
+    if (colArea.firstChild) { colArea.replaceChildren(); return; }
+    reportArea.replaceChildren();
+    openColPanel();
+  });
+  async function openColPanel() {
+    const box = h('div', { class: 'reportbox stack' }, h('b', null, 'Add "' + g.title + '" to a collection'), h('p', { class: 'muted small', style: { margin: 0 } }, 'Loading your collections…'));
+    colArea.replaceChildren(box);
+    let mine;
+    try { mine = await api.myCollections(g.id); } catch (e) { box.lastChild.replaceWith(h('div', { class: 'err' }, errText(e))); return; }
+    if (!colArea.contains(box)) return;
+    const pick = h('div', { class: 'colpick' }, mine.map(c => {
+      const cb = h('input', { type: 'checkbox' }); cb.checked = !!c.has_game;
+      cb.addEventListener('change', async () => {
+        cb.disabled = true;
+        try {
+          if (cb.checked) { await api.addToCollection(c.id, g.id); toast('Added to "' + c.title + '" ☆'); }
+          else { await api.removeFromCollection(c.id, g.id); toast('Removed from "' + c.title + '"'); }
+        } catch (e) { cb.checked = !cb.checked; toast(errText(e), true); }
+        cb.disabled = false;
+      });
+      return h('label', null, cb, h('span', null, c.title), c.is_public ? null : h('span', { class: 'tag' }, 'Private'));
+    }));
+    const name = h('input', { class: 'inp', placeholder: 'New collection name', maxlength: '80', style: { flex: '1 1 200px', width: 'auto', minWidth: '0' } });
+    const make = h('button', { class: 'btn accent sm', type: 'submit' }, '+ Create & add');
+    const form = h('form', { class: 'row' }, name, make);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const t = name.value.trim();
+      if (!t) { name.focus(); return; }
+      make.disabled = true;
+      try { const c = await api.saveCollection({ title: t, is_public: true }); await api.addToCollection(c.id, g.id); toast('Added to "' + t + '" ☆'); openColPanel(); }
+      catch (e2) { toast(errText(e2), true); make.disabled = false; }
+    });
+    box.replaceChildren(h('b', null, 'Add "' + g.title + '" to a collection'),
+      mine.length ? pick : h('p', { class: 'muted small', style: { margin: 0 } }, 'You don\'t have any collections yet. Make your first one here~'),
+      form,
+      h('div', { class: 'row small' }, h('a', { href: '#/collections' }, 'Manage my collections'), h('button', { class: 'btn light sm', type: 'button', onclick: () => colArea.replaceChildren() }, 'Done')));
+  }
+
   // ---- Report this game (players) ----
   const reportArea = h('div');
   const reportBtn = h('button', { class: 'btn light sm', type: 'button' }, '⚑ Report');
   reportBtn.addEventListener('click', () => {
     if (!api.me()) { go('/login?next=' + encodeURIComponent('/play/' + g.id)); return; }
     if (reportArea.firstChild) { reportArea.replaceChildren(); return; }
+    colArea.replaceChildren();
     const reason = h('select', { class: 'inp', 'aria-label': 'Reason' }, h('option', { value: '' }, 'Choose a reason…'), REPORT_REASONS.map(([v, t]) => h('option', { value: v }, t)));
     const details = h('textarea', { class: 'inp', rows: '3', maxlength: '500', placeholder: 'Anything else the site owner should know? (optional)' });
     const msg = h('div');
@@ -1513,8 +1684,10 @@ async function viewPlay(id) {
           h('button', { class: 'btn light sm', onclick: start }, '↻ Restart'),
           isOwner ? h('a', { class: 'btn light sm', href: '#/edit/' + encodeURIComponent(g.id) }, icon('edit', 16), 'Edit') : copyBtn,
           isOwner ? h('button', { class: 'btn light sm', onclick: () => downloadJSON(fileName(g.title) + '.pinquiz.json', gameFile(g)) }, icon('dl', 16), 'Download game file') : null,
+          colBtn,
           isOwner || (me && me.banned) ? null : reportBtn,
           modDel),
+        colArea,
         reportArea,
         g.description ? h('p', null, g.description) : null),
       h('aside', { class: 'card u2' },
@@ -2054,6 +2227,169 @@ function viewAccount(params) {
     h('p', { class: 'small', style: { textAlign: 'center' } }, h('a', { href: '#/privacy' }, 'What this site keeps about you'))));
 }
 /* =====================================================================
+   VIEW: Collections
+   ===================================================================== */
+function collectionCard(c, i) {
+  const n = Number(c.game_count) || 0;
+  const cover = c.cover
+    ? h('img', { src: safeImg(c.cover), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: e => { e.target.style.visibility = 'hidden'; } })
+    : h('div', { class: 'ccover-empty' }, artEl(hoshiSVG(64, 'happy')));
+  return h('div', { class: 'ccard ' + themeFor(i || 0), style: { display: 'flex', flexDirection: 'column' } },
+    h('a', { class: 'gcard', href: '#/collection/' + encodeURIComponent(c.id), style: { flex: 1 } },
+      h('div', { class: 'gthumb' }, cover, h('span', { class: 'gbadge' }, '★ ' + plural(n, 'game'))),
+      h('div', { class: 'gbody' },
+        h('div', { class: 'gtitle' }, c.title),
+        h('div', { class: 'gmeta' }, 'collection by ', c.owner_name, c.is_public ? '' : ' · Private'))));
+}
+// the form to make or change a collection
+function collectionForm(c, onSaved, onCancel) {
+  const title = h('input', { class: 'inp', maxlength: '80', placeholder: 'e.g. World capitals practice', value: c ? c.title : '' });
+  const desc = h('textarea', { class: 'inp', rows: '2', maxlength: '500', placeholder: 'What is this collection about? (optional)' });
+  desc.value = c ? c.description : '';
+  const vis = h('select', { class: 'inp' }, h('option', { value: 'public' }, 'Public: anyone can find it'), h('option', { value: 'private' }, 'Private: only you can see it'));
+  vis.value = c && !c.is_public ? 'private' : 'public';
+  const msg = h('div');
+  const btn = h('button', { class: 'btn accent sm', type: 'submit' }, c ? 'Save changes' : 'Create collection');
+  const form = h('form', { class: 'card stack' },
+    h('h2', { style: { margin: 0 } }, c ? 'Edit collection' : 'New collection'),
+    h('div', null, h('label', { class: 'f' }, 'Name'), title),
+    h('div', null, h('label', { class: 'f' }, 'Description'), desc),
+    h('div', null, h('label', { class: 'f' }, 'Who can see it'), vis),
+    msg, h('div', { class: 'row' }, btn, h('button', { class: 'btn light sm', type: 'button', onclick: onCancel }, 'Cancel')));
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const t = title.value.trim();
+    if (!t) { msg.replaceChildren(h('div', { class: 'err' }, 'Please give your collection a name.')); title.focus(); return; }
+    btn.disabled = true;
+    try { const saved = await api.saveCollection({ id: c ? c.id : null, title: t, description: desc.value.trim(), is_public: vis.value === 'public' }); onSaved(saved); }
+    catch (e2) { msg.replaceChildren(h('div', { class: 'err' }, errText(e2))); btn.disabled = false; }
+  });
+  setTimeout(() => title.focus(), 0);
+  return form;
+}
+async function viewCollections() {
+  const me = api.me();
+  const gen = renderGen;
+  app.append(pageTitle('Collections', 'Group your favorite games together, yours or anyone\'s! On any game, press "☆ Add to collection"~', 'happy'));
+  if (me) {
+    const formArea = h('div', { style: { marginBottom: '16px' } });
+    const mineGrid = h('div', { class: 'grid' });
+    const newBtn = h('button', { class: 'btn accent', type: 'button', onclick: () => {
+      formArea.replaceChildren(collectionForm(null, saved => { toast('Collection created ☆'); go('/collection/' + saved.id); }, () => formArea.replaceChildren()));
+    } }, '+ New collection');
+    app.append(h('div', { class: 'mine-head' }, h('div', null, h('h2', { style: { margin: 0 } }, 'My collections')), h('div', { class: 'row' }, newBtn)), formArea, mineGrid);
+    try {
+      const mine = await api.myCollections(null);
+      if (gen !== renderGen) return;
+      if (!mine.length) mineGrid.replaceWith(h('div', { class: 'card empty' }, say('think', 64, [h('b', null, 'No collections yet~'), h('div', null, 'Press "+ New collection", or open any game and press "☆ Add to collection".')], { center: true, name: false })));
+      else mine.forEach((c, i) => mineGrid.append(collectionCard(c, i)));
+    } catch (e) { mineGrid.replaceWith(h('p', { class: 'err' }, errText(e))); }
+    app.append(h('div', { style: { height: '26px' } }));
+  }
+  const search = h('input', { class: 'inp search', type: 'search', placeholder: 'Search collections…', 'aria-label': 'Search collections' });
+  const grid = h('div', { class: 'grid' });
+  const status = h('div');
+  const more = h('button', { class: 'btn light', hidden: true }, 'Show more collections');
+  app.append(h('h2', null, 'Browse collections'), h('div', { class: 'filters' }, search), status, grid, h('div', { style: { textAlign: 'center', marginTop: '22px' } }, more));
+  let offset = 0, token = 0;
+  async function load(reset) {
+    const my = ++token;
+    if (reset) { offset = 0; grid.replaceChildren(); status.replaceChildren(h('p', { class: 'muted' }, 'Loading collections…')); }
+    more.disabled = true;
+    try {
+      const list = await api.listCollections({ q: search.value.trim(), offset, limit: 24 });
+      if (my !== token || gen !== renderGen) return;
+      status.replaceChildren();
+      if (reset && !list.length) status.append(h('div', { class: 'empty card' }, say('think', 64, h('b', null, search.value.trim() ? 'No collections match that.' : 'No public collections yet!'), { center: true, name: false })));
+      list.forEach(c => grid.append(collectionCard(c, grid.children.length)));
+      offset += list.length; more.hidden = list.length < 24; more.disabled = false;
+    } catch (e) { status.replaceChildren(h('p', { class: 'err' }, errText(e))); }
+  }
+  let deb; search.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(() => load(true), 300); });
+  onCleanup(() => clearTimeout(deb));
+  more.addEventListener('click', () => load(false));
+  await load(true);
+}
+async function viewCollection(id) {
+  app.append(h('p', { class: 'muted' }, 'Loading collection…'));
+  const gen = renderGen;
+  const c = await api.getCollection(id);
+  if (gen !== renderGen) return;
+  app.replaceChildren();
+  if (!c) { app.append(h('div', { class: 'card empty stack' }, say('shock', 72, [h('b', null, 'Collection not found!'), h('div', null, 'It may be private, or it was deleted. (>_<)')], { center: true, name: false }), h('a', { class: 'btn', href: '#/collections' }, 'See collections'))); return; }
+  document.title = c.title + ' – ' + SITE_NAME;
+  const me = api.me();
+  const isOwner = !!(me && me.id === c.owner_id);
+  const canEdit = isOwner;
+  const formArea = h('div');
+  const countEl = h('span', null, plural(c.games.length, 'game'));
+  const link = siteBase() + '#/collection/' + c.id;
+  const copyBtn = h('button', { class: 'btn light sm', type: 'button', onclick: async () => {
+    try { await navigator.clipboard.writeText(link); toast('Link copied! ♪'); } catch (e) { toast('Copy this link: ' + link); }
+  } }, icon('copy', 16), 'Copy link');
+  // delete: two clicks; the games themselves are never deleted
+  function deleteButton(label) {
+    const b = h('button', { class: 'btn danger sm', type: 'button' }, icon('trash', 16), label);
+    let armed = false, t;
+    b.addEventListener('click', async () => {
+      if (!armed) { armed = true; b.classList.add('armed'); b.lastChild.textContent = 'Click again to delete this collection (its games stay)'; t = setTimeout(() => { armed = false; b.classList.remove('armed'); b.lastChild.textContent = label; }, 5000); return; }
+      clearTimeout(t); b.disabled = true;
+      try { await api.deleteCollection(c.id); toast('Collection deleted. Its games are still on the site.'); go('/collections'); }
+      catch (e) { toast(errText(e), true); b.disabled = false; }
+    });
+    onCleanup(() => clearTimeout(t));
+    return b;
+  }
+  const actions = h('div', { class: 'row' },
+    canEdit ? h('button', { class: 'btn light sm', type: 'button', onclick: () => {
+      formArea.replaceChildren(collectionForm(c, () => { toast('Saved ☆'); render(); }, () => formArea.replaceChildren()));
+    } }, icon('edit', 16), 'Edit') : null,
+    c.is_public ? copyBtn : null,
+    isOwner ? deleteButton('Delete collection') : (me && me.isMod ? deleteButton('Delete (moderator)') : null));
+  app.append(h('div', { class: 'card stack u3', style: { marginBottom: '20px' } },
+    h('div', { class: 'colhead' },
+      h('div', { class: 'stack', style: { gap: '6px', flex: '1 1 300px' } },
+        h('div', { class: 'kicker' }, '★ Collection'),
+        h('h1', { style: { margin: 0 } }, c.title),
+        h('div', { class: 'row muted small', style: { gap: '8px' } }, h('span', null, 'by ', h('b', null, c.owner_name)), h('span', null, '·'), countEl,
+          h('span', { class: 'tag' }, c.is_public ? 'Public' : 'Private'))),
+      actions),
+    c.description ? h('p', { style: { margin: 0 } }, c.description) : null,
+    isOwner && me.banned ? h('div', { class: 'note' }, 'Your account is banned, so your collections are only visible to you.')
+      : canEdit && !c.is_public ? h('div', { class: 'note' }, 'This collection is private, so only you can see it. Change it to public to share it.') : null),
+    formArea);
+  const grid = h('div', { class: 'grid' });
+  function emptyNote() {
+    return h('div', { class: 'card empty' }, say('think', 64, [h('b', null, 'No games here yet~'),
+      h('div', null, canEdit ? ['Open any game and press "☆ Add to collection". ', h('a', { href: '#/' }, 'Browse games')] : 'Check back later!')], { center: true, name: false }));
+  }
+  if (!c.games.length) { app.append(emptyNote()); return; }
+  function draw() {
+    grid.replaceChildren(...c.games.map((g, i) => gameCard(g, canEdit ? h('div', { class: 'row', style: { marginTop: '10px' } },
+      h('button', { class: 'btn sm light', type: 'button', title: 'Move earlier', disabled: i === 0 ? true : null, onclick: () => move(i, -1) }, '↑'),
+      h('button', { class: 'btn sm light', type: 'button', title: 'Move later', disabled: i === c.games.length - 1 ? true : null, onclick: () => move(i, 1) }, '↓'),
+      h('button', { class: 'btn sm light', type: 'button', onclick: () => remove(i) }, 'Remove'),
+      g.is_public ? null : h('span', { class: 'tag' }, 'Unlisted')) : null, i)));
+  }
+  async function move(i, dir) {
+    const j = i + dir; if (j < 0 || j >= c.games.length) return;
+    try { await api.moveInCollection(c.id, c.games[i].id, dir); [c.games[i], c.games[j]] = [c.games[j], c.games[i]]; draw(); }
+    catch (e) { toast(errText(e), true); }
+  }
+  async function remove(i) {
+    const g = c.games[i];
+    try {
+      await api.removeFromCollection(c.id, g.id);
+      c.games.splice(i, 1); countEl.textContent = plural(c.games.length, 'game');
+      toast('Removed "' + g.title + '" from this collection (the game itself is still on the site)');
+      if (!c.games.length) grid.replaceWith(emptyNote()); else draw();
+    } catch (e) { toast(errText(e), true); }
+  }
+  draw();
+  app.append(grid);
+}
+
+/* =====================================================================
    VIEW: Moderation (moderators only)
    ===================================================================== */
 async function viewMod() {
@@ -2072,7 +2408,7 @@ async function viewMod() {
   const pHead = h('div', { class: 'small muted', style: { margin: '10px 0 2px' } });
   const playersCard = h('div', { class: 'card stack', id: 'players' },
     h('h2', { style: { margin: 0 } }, 'Players'),
-    h('p', { class: 'small muted', style: { margin: 0 } }, 'Banned players can still play, but can\'t make games, save scores, send reports or change their name, and their games and scores are hidden. Deleting an account removes the player with all their games, scores and pictures, forever.'),
+    h('p', { class: 'small muted', style: { margin: 0 } }, 'Banned players can still play and keep their own collections, but can\'t make games, save scores, send reports or change their name. Their games, scores and collections are hidden from everyone else. Deleting an account removes the player with all their games, scores and pictures, forever.'),
     h('form', { class: 'row', onsubmit: e => { e.preventDefault(); findPlayers(); } }, pSearch, h('button', { class: 'btn sm', type: 'submit' }, 'Find player')),
     pHead, pList);
   let pTok = 0;
@@ -2206,6 +2542,7 @@ function viewPrivacy() {
           h('li', null, h('b', null, 'Your password: '), 'never stored as-is. It\'s kept only as a scrambled one-way code, so nobody can read it, not even the person who runs this site.'),
           h('li', null, h('b', null, 'Games you make: '), 'the picture, dots, title and settings. Public games can be seen by anyone; unlisted games by anyone with the link.'),
           h('li', null, h('b', null, 'Your scores: '), 'shown on each game\'s leaderboard.'),
+          h('li', null, h('b', null, 'Your collections: '), 'public ones can be seen by anyone; private ones only by you.'),
           h('li', null, h('b', null, 'Reports you send: '), 'only the site\'s moderators can see them, along with your player name. The game\'s creator can\'t.'))),
       sec('Moderation',
         h('p', null, 'The site\'s moderators can delete games, ban accounts that break the rules, or delete them along with everything they made. Moderators never see your email or password.')),
