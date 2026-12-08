@@ -287,7 +287,8 @@ textarea.inp{resize:vertical;min-height:76px}
 <footer id="footer"></footer>
 <div id="toasts"></div>
 
-<script src="config.js"></script>
+<script>window.addEventListener('error', function (e) { if (/config\.js/.test(e.filename || '')) window.__configError = { msg: e.message, line: e.lineno }; });
+document.write('<script src="config.js?v=' + Date.now() + '"><\/script>');</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 (function () {
@@ -465,7 +466,9 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const GOOGLE = CFG.GOOGLE_SIGN_IN === true;
+const SITE_VERSION = '7';   // shown in the footer, so you can tell which index.html is online
+// accept true, "true", 'yes', etc. (quote marks are an easy mistake)
+const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
 const CATEGORIES = ['Geography', 'Science', 'Anatomy', 'History', 'Language', 'Math', 'Art & Music', 'Sports', 'Other'];
 const MAX_PINS = 300;
@@ -1883,13 +1886,23 @@ function viewReset() {
 async function boot() {
   document.getElementById('footer').replaceChildren(
     h('div', { class: 'foot' }, artEl(mochiSVG(76, true)),
-      h('div', null, h('b', { style: { color: 'var(--pink3)' } }, SITE_NAME), ' ♡ free click-the-picture quizzes with Hikari-chan and friends.', h('br'), 'Games imported from PurposeGames are credited to their original creators. ', h('a', { href: '#/privacy' }, 'Privacy'))));
+      h('div', null, h('b', { style: { color: 'var(--pink3)' } }, SITE_NAME), ' ♡ free click-the-picture quizzes with Hikari-chan and friends.', h('br'), 'Games imported from PurposeGames are credited to their original creators. ', h('a', { href: '#/privacy' }, 'Privacy'),
+      h('div', { class: 'small', style: { opacity: .7, marginTop: '4px' } }, 'Version ' + SITE_VERSION + (GOOGLE ? ' · Google sign-in on' : ' · Google sign-in off')))));
   document.getElementById('logoArt').replaceChildren(hk('happy', 48));
   const deco = document.getElementById('deco');
   [['left:2.5%;top:120px', 30, '#ffd166', '#f0a830'], ['right:2.5%;top:170px', 24, '#ff9bc2', '#e8749f'], ['left:1.6%;bottom:90px', 22, '#b8a3ff', '#8f75ee'],
    ['right:2%;bottom:120px', 28, '#8fe3cf', '#4fcfae'], ['left:6%;top:48%', 14, '#8fd8ff', '#59aee0']].forEach(([pos, sz, f, st]) => {
     const e = artEl(`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24">${hkStar(12, 12, 11, f, st)}</svg>`); e.setAttribute('style', pos); deco.append(e);
   });
+  if (!window.QUIZ_CONFIG) {   // config.js is missing or has a typo
+    const ce = window.__configError;
+    renderHeaderSafe();
+    app.replaceChildren(h('div', { class: 'card stack', style: { maxWidth: '640px', margin: '0 auto' } },
+      say('shock', 76, [h('b', null, 'I can\'t read your config.js file! (>_<)'),
+        h('div', null, ce ? 'It has a small typo on or just above line ' + ce.line + '.' : 'It may be missing, or it has a small typo.')], { name: false }),
+      h('div', { class: 'note' }, 'Open config.js on GitHub and compare it with the example in the setup guide. Common slips: a missing comma at the end of a line, a missing quote mark, or a line typed after the final }; line.')));
+    return;
+  }
   if (DEMO) document.getElementById('demoBanner').hidden = false;
   const authHash = /access_token=|error_description=|type=recovery/.test(location.hash);
   const authErr = (() => { try { const q = new URLSearchParams(location.hash.replace(/^#/, '')); const q2 = new URLSearchParams(location.search); return q.get('error_description') || q2.get('error_description') || null; } catch (e) { return null; } })();
