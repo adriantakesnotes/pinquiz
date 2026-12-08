@@ -507,7 +507,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '15';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '16';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -909,6 +909,10 @@ function makeSupabaseBackend() {
       const { data, error } = await sb.rpc('get_collection', { cid: id });
       if (error) throw error; return normCollection(data);
     },
+    async userCollections(uid) {
+      const { data, error } = await sb.rpc('user_collections', { uid });
+      if (error) throw error; return data || [];
+    },
     async myCollections(gameId) {
       need();
       const { data, error } = await sb.rpc('my_collections', { gid: gameId || null });
@@ -1132,6 +1136,10 @@ function makeDemoBackend() {
       const c = db.collections.find(x => x.id === id);
       if (!c || !((c.is_public && !isBanned(c.owner_id)) || db.me)) return null;
       return normCollection(Object.assign({}, c, { owner_name: ownerName(c.owner_id), games: colGamesOf(c).map(g => Object.assign({}, g, { owner_name: ownerName(g.owner_id) })) }));
+    },
+    async userCollections(uid) {
+      return db.collections.filter(c => c.owner_id === uid && ((c.is_public && !isBanned(uid)) || uid === db.me))
+        .sort((a, b) => (b.updated_at > a.updated_at ? 1 : -1)).map(c => colSummary(c));
     },
     async myCollections(gid) { need(); return db.collections.filter(c => c.owner_id === db.me).sort((a, b) => (b.updated_at > a.updated_at ? 1 : -1)).map(c => colSummary(c, gid)); },
     async saveCollection(c) {
@@ -2463,9 +2471,11 @@ async function viewProfile(name) {
   const me = api.me();
   const isMe = !!(me && me.id === pl.id);
   const hidden = pl.banned && !isMe;   // a banned player's games are hidden from everyone but themselves
-  let all = [];
+  let all = [], cols = [], colErr = null;
   if (!hidden) {
-    all = await api.listGames({ owner: pl.id, sort: 'new', offset: 0, limit: 1000 });
+    [all, cols] = await Promise.all([
+      api.listGames({ owner: pl.id, sort: 'new', offset: 0, limit: 1000 }),
+      api.userCollections(pl.id).catch(e => { colErr = e; return []; })]);
     if (gen !== renderGen) return;
   }
   const plays = all.reduce((n, g) => n + (g.plays || 0), 0);
@@ -2479,6 +2489,7 @@ async function viewProfile(name) {
         h('div', { class: 'profstats' },
           hidden ? null : h('span', { class: 'tag' }, plural(all.length, 'game')),
           hidden ? null : h('span', { class: 'tag alt' }, plural(plays, 'play') + ' in total'),
+          hidden || !cols.length ? null : h('span', { class: 'tag' }, plural(cols.length, 'collection')),
           joined ? h('span', { class: 'small muted' }, 'Joined ' + joined) : null,
           pl.banned && !hidden ? h('span', { class: 'bantag' }, 'Banned') : null)),
       isMe ? h('div', { class: 'row' }, h('a', { class: 'btn light sm', href: '#/mine' }, icon('edit', 15), 'Manage my games'), h('a', { class: 'btn light sm', href: '#/account' }, 'My account')) : null),
@@ -2489,9 +2500,23 @@ async function viewProfile(name) {
       me && me.isMod ? h('div', null, 'They\'re banned, so their games are hidden from everyone. You can unban them on the ', h('a', { href: '#/mod' }, 'Moderation page'), '.') : null], { center: true, name: false })));
     return;
   }
+  // ---- their collections (shown under the games) ----
+  function collectionsSection() {
+    const sec = h('div', { style: { marginTop: '30px' } }, h('h2', null, isMe ? 'My collections' : pl.username + '\'s collections'));
+    if (colErr) sec.append(h('p', { class: 'muted small' }, 'Collections will show here once the site owner runs the newest setup.sql.'));
+    else if (!cols.length) sec.append(isMe
+      ? h('div', { class: 'card empty' }, say('think', 64, [h('b', null, 'No collections yet~'), h('div', null, 'Make one on the ', h('a', { href: '#/collections' }, 'Collections page'), ', or press "☆ Add to collection" on any game.')], { center: true, name: false }))
+      : h('p', { class: 'muted' }, pl.username + ' hasn\'t shared any collections yet.'));
+    else {
+      if (isMe && cols.some(c => !c.is_public)) sec.append(h('p', { class: 'small muted', style: { margin: '0 0 12px' } }, 'Only you can see your private collections here.'));
+      const grid = h('div', { class: 'grid' }); cols.forEach((c, i) => grid.append(collectionCard(c, i))); sec.append(grid);
+    }
+    return sec;
+  }
   if (!all.length) {
     app.append(h('div', { class: 'card empty' }, say('think', 64, [h('b', null, isMe ? 'You haven\'t made any games yet~' : pl.username + ' hasn\'t shared any games yet.'),
-      isMe ? h('div', null, h('a', { href: '#/create' }, 'Make one'), ' or ', h('a', { href: '#/import' }, 'import one'), ' ☆') : null], { center: true, name: false })));
+      isMe ? h('div', null, h('a', { href: '#/create' }, 'Make one'), ' or ', h('a', { href: '#/import' }, 'import one'), ' ☆') : null], { center: true, name: false })),
+      collectionsSection());
     return;
   }
   const search = h('input', { class: 'inp search', type: 'search', placeholder: 'Search ' + pl.username + '\'s games…', 'aria-label': 'Search this player\'s games' });
@@ -2517,6 +2542,7 @@ async function viewProfile(name) {
   onCleanup(() => clearTimeout(deb));
   cat.addEventListener('change', draw); sort.addEventListener('change', draw);
   draw();
+  app.append(collectionsSection());
 }
 
 /* =====================================================================
