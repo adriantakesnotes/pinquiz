@@ -66,6 +66,12 @@ b,strong{font-weight:800}
   font-weight:700;font-size:.95rem;box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px var(--pink2)}
 .demo-banner{position:relative;z-index:1;max-width:1180px;margin:14px auto 0;padding:0 20px;width:100%}
 .demo-banner div{background:var(--sun1);border:2px dashed #ffcf5c;color:#7a4e00;border-radius:16px;padding:8px 16px;font-size:.93rem}
+.ban-banner div{background:#fff0f2;border-color:#ffc2cb;color:var(--coral3)}
+.prow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 0;border-top:2px dashed var(--pink1)}
+.prow:first-child{border-top:0}
+.prow .pname{font-family:var(--head);font-weight:700;font-size:1.08rem}
+.prow .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bantag{display:inline-block;background:var(--coral3);color:#fff;font-family:var(--head);font-weight:600;font-size:.78rem;padding:1px 9px;border-radius:999px}
 
 /* ---------- layout ---------- */
 main{position:relative;z-index:1;flex:1;width:100%;max-width:1180px;margin:0 auto;padding:24px 20px 50px}
@@ -292,6 +298,7 @@ textarea.inp{resize:vertical;min-height:76px}
   <div class="userbox" id="userbox"></div>
 </div></header>
 <div class="demo-banner" id="demoBanner" hidden><div><b>Demo mode ☆</b> This site isn't connected to its database yet, so accounts and games are only saved in this browser. Follow the setup guide to put it online for everyone.</div></div>
+<div class="demo-banner ban-banner" id="banBanner" hidden><div></div></div>
 <main id="app"></main>
 <footer id="footer"></footer>
 <div id="toasts"></div>
@@ -475,7 +482,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '8';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '9';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -594,6 +601,7 @@ function errText(e) {
   if (/User already registered/i.test(m)) return 'There is already an account with that email. Try logging in.';
   if (/Failed to fetch|NetworkError/i.test(m)) return 'Could not reach the server. Check your internet connection.';
   if (/rate limit/i.test(m)) return 'Too many attempts right now. Please wait a few minutes and try again.';
+  if (/row-level security|violates row/i.test(m) && api && api.me() && api.me().banned) return 'Your account is banned, so you can\'t do that.';
   if (/reports_game_id_reporter_id_key|already reported/i.test(m)) return 'You already reported this game. Thank you! ♡';
   if (/(reports|mod_\w+|is_moderator)/.test(m) && /schema cache|does not exist|Could not find/i.test(m)) return 'Reports and moderation aren\'t switched on yet. The site owner needs to run the newest setup.sql in Supabase.';
   if (/duplicate key|profiles_username_lower|already taken/i.test(m)) return 'That name is already taken. Please pick another.';
@@ -677,13 +685,19 @@ function makeSupabaseBackend() {
   // only the main address is needed (e.g. https://abcd.supabase.co); extra bits like /rest/v1/ are removed
   const baseUrl = CFG.SUPABASE_URL.trim().replace(/\/(rest|auth|storage)\/v1.*$/i, '').replace(/\/+$/, '');
   const sb = window.supabase.createClient(baseUrl, CFG.SUPABASE_KEY.trim());
-  let user = null, profile = null, isMod = false;
+  let user = null, profile = null, isMod = false, ban = null;
   async function loadProfile() {
-    if (!user) { profile = null; isMod = false; return; }
-    const [{ data }, mod] = await Promise.all([
+    if (!user) { profile = null; isMod = false; ban = null; return; }
+    const [{ data }, mod, myBan] = await Promise.all([
       sb.from('profiles').select('id,username').eq('id', user.id).maybeSingle(),
-      sb.rpc('is_moderator').then(r => r.data === true, () => false)]);
-    profile = data; isMod = mod;
+      sb.rpc('is_moderator').then(r => r.data === true, () => false),
+      sb.from('bans').select('reason').eq('user_id', user.id).maybeSingle().then(r => r.data || null, () => null)]);
+    profile = data; isMod = mod; ban = myBan;
+    // the account was deleted (for example by a moderator): sign this browser out
+    if (!data && user) {
+      let r; try { r = await sb.from('profiles').select('id').eq('id', user.id).maybeSingle(); } catch (e) { r = { error: e }; }
+      if (!r.error && !r.data) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); user = null; profile = null; isMod = false; ban = null; }
+    }
   }
   function need() { if (!user) throw new Error('Please log in first.'); }
   return {
@@ -704,7 +718,7 @@ function makeSupabaseBackend() {
       if (!user) return null;
       const provider = (user.app_metadata && user.app_metadata.provider) || 'email';
       const fresh = user.created_at && Date.now() - Date.parse(user.created_at) < 3 * 60 * 1000;
-      return { id: user.id, email: user.email, provider, newGoogle: provider === 'google' && !!fresh, isMod,
+      return { id: user.id, email: user.email, provider, newGoogle: provider === 'google' && !!fresh, isMod, banned: !!ban, banReason: ban ? ban.reason : '',
         username: (profile && profile.username) || (user.user_metadata && user.user_metadata.username) || 'player' };
     },
     async signInWithGoogle() {
@@ -830,6 +844,18 @@ function makeSupabaseBackend() {
       const { data: path, error } = await sb.rpc('mod_delete_game', { gid: gameId });
       if (error) throw error;
       if (path) await sb.storage.from('game-images').remove([path]).catch(() => {});
+    },
+    async modFindPlayers(q) {
+      const { data, error } = await sb.rpc('mod_find_players', { q: q || '' });
+      if (error) throw error;
+      return (data || []).map(p => Object.assign(p, { is_me: p.id === user.id }));
+    },
+    async modBan(uid, reason) { const { error } = await sb.rpc('mod_ban', { uid, reason: reason || '' }); if (error) throw error; },
+    async modUnban(uid) { const { error } = await sb.rpc('mod_unban', { uid }); if (error) throw error; },
+    async modDeletePlayer(uid) {
+      const { data: paths, error } = await sb.rpc('mod_delete_player', { uid });
+      if (error) throw error;
+      if (paths && paths.length) await sb.storage.from('game-images').remove(paths).catch(() => {});
     }
   };
 }
@@ -843,6 +869,9 @@ function makeDemoBackend() {
   try { db = JSON.parse(store.get(KEY) || 'null'); } catch (e) { db = null; }
   if (!db || !Array.isArray(db.games)) db = seedDemo();
   if (!Array.isArray(db.reports)) db.reports = [];
+  if (!db.bans || typeof db.bans !== 'object') db.bans = {};
+  const isBanned = id => !!db.bans[id];
+  function notBanned() { if (isBanned(db.me)) throw new Error('Your account is banned, so you can\'t do that.'); }
   let warned = false;
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { if (!warned) { warned = true; toast('Demo storage is full — changes may not be kept after reloading.', true); } } }
   const ownerName = id => (db.users.find(u => u.id === id) || { username: 'unknown' }).username;
@@ -853,7 +882,7 @@ function makeDemoBackend() {
     const g = db.games.find(x => x.id === gameId); if (!g) return [];
     const mode = chanceInfo(g.chances).v;
     const order = (a, b) => b.score - a.score || a.time_ms - b.time_ms || (a.at || 0) - (b.at || 0);
-    const rows = db.scores.filter(s => s.game_id === gameId && (s.chances || 'all') === mode).sort(order);
+    const rows = db.scores.filter(s => s.game_id === gameId && (s.chances || 'all') === mode && !isBanned(s.user_id)).sort(order);
     const seen = new Set(), best = [];
     for (const r of rows) { if (seen.has(r.user_id)) continue; seen.add(r.user_id); best.push(r); }
     return best.map((r, i) => ({ rank: i + 1, user_id: r.user_id, name: ownerName(r.user_id), score: r.score, time_ms: r.time_ms, mistakes: r.mistakes || 0, me: r.user_id === db.me }));
@@ -862,10 +891,10 @@ function makeDemoBackend() {
   return {
     async init(cb) { onChange = cb; },
     // in demo mode everyone who logs in is a moderator, so the Moderation page can be tried out
-    me() { const u = db.users.find(x => x.id === db.me); return u ? { id: u.id, email: u.email, username: u.username, provider: 'email', isMod: true } : null; },
+    me() { const u = db.users.find(x => x.id === db.me); return u ? { id: u.id, email: u.email, username: u.username, provider: 'email', isMod: !isBanned(u.id), banned: isBanned(u.id), banReason: isBanned(u.id) ? db.bans[u.id].reason : '' } : null; },
     async signInWithGoogle() { throw new Error('Google sign-in works once the site is connected to Supabase and Google (see the setup guide).'); },
     async rename(name) {
-      need();
+      need(); notBanned();
       const u = db.users.find(x => x.id === db.me);
       if (name.toLowerCase() !== u.username.toLowerCase() && await this.usernameTaken(name)) throw new Error('That name is already taken. Please pick another.');
       u.username = name; save(); onChange('USER_UPDATED');
@@ -894,16 +923,16 @@ function makeDemoBackend() {
     async resetPassword() { throw new Error('Password emails only work once the site is connected to Supabase.'); },
     async updatePassword() { throw new Error('Not available in demo mode.'); },
     async listGames({ q, sort, category, offset = 0, limit = 24 }) {
-      let list = db.games.filter(g => g.is_public);
+      let list = db.games.filter(g => g.is_public && !isBanned(g.owner_id));
       if (q) list = list.filter(g => g.title.toLowerCase().includes(q.toLowerCase()));
       if (category) list = list.filter(g => g.category === category);
       list.sort(sort === 'new' ? (a, b) => (b.created_at > a.created_at ? 1 : -1) : (a, b) => b.plays - a.plays || (b.created_at > a.created_at ? 1 : -1));
       return list.slice(offset, offset + limit).map(full);
     },
-    async getGame(id) { const g = db.games.find(x => x.id === id); return g ? full(g) : null; },
+    async getGame(id) { const g = db.games.find(x => x.id === id); return g && (!isBanned(g.owner_id) || g.owner_id === db.me || this.me()) ? full(g) : null; },
     async myGames() { need(); return db.games.filter(g => g.owner_id === db.me).sort((a, b) => (b.updated_at > a.updated_at ? 1 : -1)).map(full); },
     async saveGame(g) {
-      need();
+      need(); notBanned();
       const now = new Date().toISOString();
       if (g.id) {
         const cur = db.games.find(x => x.id === g.id);
@@ -923,6 +952,7 @@ function makeDemoBackend() {
     async removeImage() {},
     async addScore(gameId, score, time_ms, mistakes) {
       if (!db.me) return;
+      notBanned();
       const g = db.games.find(x => x.id === gameId); if (!g) throw new Error('Game not found');
       db.scores.push({ game_id: gameId, user_id: db.me, score, time_ms: Math.round(time_ms), mistakes: mistakes || 0, chances: chanceInfo(g.chances).v, at: Date.now() }); save();
     },
@@ -934,7 +964,7 @@ function makeDemoBackend() {
     },
     async bumpPlays(id) { const g = db.games.find(x => x.id === id); if (g) { g.plays++; save(); } },
     async reportGame(gameId, reason, details) {
-      need();
+      need(); notBanned();
       if (!db.games.some(g => g.id === gameId)) throw new Error('Game not found');
       if (db.reports.some(r => r.game_id === gameId && r.reporter_id === db.me)) throw new Error('You already reported this game. Thank you! ♡');
       db.reports.push({ game_id: gameId, reporter_id: db.me, reason, details: details || '', at: new Date().toISOString() }); save();
@@ -954,6 +984,28 @@ function makeDemoBackend() {
     async modDeleteGame(gameId) {
       need(); if (!db.games.some(g => g.id === gameId)) throw new Error('That game was already deleted.');
       db.games = db.games.filter(g => g.id !== gameId); db.scores = db.scores.filter(s => s.game_id !== gameId); db.reports = db.reports.filter(r => r.game_id !== gameId); save();
+    },
+    async modFindPlayers(q) {
+      need(); const term = (q || '').trim().toLowerCase();
+      return db.users.filter(u => term ? u.username.toLowerCase().includes(term) : isBanned(u.id))
+        .sort((a, b) => (b.username.toLowerCase() === term) - (a.username.toLowerCase() === term) || a.username.localeCompare(b.username)).slice(0, 30)
+        .map(u => ({ id: u.id, username: u.username, created_at: null, games: db.games.filter(g => g.owner_id === u.id).length,
+          banned: isBanned(u.id), ban_reason: isBanned(u.id) ? db.bans[u.id].reason : null, is_mod: u.id === db.me, is_me: u.id === db.me }));
+    },
+    async modBan(uid, reason) {
+      need(); if (uid === db.me) throw new Error('You can\'t ban yourself.');
+      if (!db.users.some(u => u.id === uid)) throw new Error('That player no longer exists.');
+      db.bans[uid] = { reason: (reason || '').trim().slice(0, 300), at: new Date().toISOString() }; save();
+    },
+    async modUnban(uid) { need(); delete db.bans[uid]; save(); },
+    async modDeletePlayer(uid) {
+      need(); if (uid === db.me) throw new Error('To delete your own account, use your account page.');
+      if (!db.users.some(u => u.id === uid)) throw new Error('That player was already deleted.');
+      const gone = new Set(db.games.filter(g => g.owner_id === uid).map(g => g.id));
+      db.games = db.games.filter(g => g.owner_id !== uid);
+      db.scores = db.scores.filter(x => x.user_id !== uid && !gone.has(x.game_id));
+      db.reports = db.reports.filter(r => r.reporter_id !== uid && !gone.has(r.game_id));
+      db.users = db.users.filter(u => u.id !== uid); delete db.bans[uid]; save();
     }
   };
 }
@@ -1042,6 +1094,13 @@ function renderHeader(active) {
   const nav = document.getElementById('nav');
   nav.replaceChildren(...links.map(([p, t]) => h('a', { href: '#/' + p, class: active === p ? 'on' : null }, t, p === 'mod' ? modBadge : null)));
   if (me && me.isMod) refreshModBadge(false);
+  const bb = document.getElementById('banBanner');
+  if (me && me.banned) {
+    bb.firstChild.replaceChildren(h('b', null, 'Your account has been banned by a moderator. '),
+      me.banReason ? ['Reason: "', me.banReason, '". '] : null,
+      'You can still play games, but you can\'t make games, save scores or send reports.');
+    bb.hidden = false;
+  } else bb.hidden = true;
   const ub = document.getElementById('userbox');
   if (me) {
     ub.replaceChildren(
@@ -1102,6 +1161,11 @@ async function render() {
     if (myGen !== renderGen) return;
     app.replaceChildren(h('div', { class: 'card stack' }, say('shock', 70, [h('b', null, 'Oh no, something went wrong! (>_<)'), h('div', { class: 'small' }, errText(e))]), h('a', { class: 'btn', href: '#/' }, 'Back to games')));
   }
+}
+function bannedPage() {
+  app.replaceChildren(h('div', { class: 'card authbox stack' },
+    say('shock', 70, [h('b', null, 'Your account is banned.'), h('div', null, 'Banned accounts can\'t make, import or change games. You can still play games made by others.')], { center: true, name: false }),
+    h('a', { class: 'btn', href: '#/' }, 'Browse games')));
 }
 function needLogin(next, msg) {
   app.replaceChildren(h('div', { class: 'card authbox stack' },
@@ -1306,7 +1370,8 @@ async function viewPlay(id) {
     qBox.replaceChildren(h('span', null, headline));
     api.bumpPlays(g.id).catch(() => {});
     const place = h('div', { class: 'placement' });
-    if (me) {
+    if (me && me.banned) place.textContent = 'Banned accounts can\'t save scores.';
+    else if (me) {
       place.textContent = 'Saving your score…';
       api.addScore(g.id, score, st.elapsed, st.mistakes)
         .then(() => Promise.all([loadBoard(), api.myRank(g.id)]))
@@ -1448,7 +1513,7 @@ async function viewPlay(id) {
           h('button', { class: 'btn light sm', onclick: start }, '↻ Restart'),
           isOwner ? h('a', { class: 'btn light sm', href: '#/edit/' + encodeURIComponent(g.id) }, icon('edit', 16), 'Edit') : copyBtn,
           isOwner ? h('button', { class: 'btn light sm', onclick: () => downloadJSON(fileName(g.title) + '.pinquiz.json', gameFile(g)) }, icon('dl', 16), 'Download game file') : null,
-          isOwner ? null : reportBtn,
+          isOwner || (me && me.banned) ? null : reportBtn,
           modDel),
         reportArea,
         g.description ? h('p', null, g.description) : null),
@@ -1490,6 +1555,7 @@ async function copyGame(g) {
 async function viewEditor(id) {
   const me = api.me();
   if (!me) { needLogin(id ? '/edit/' + id : '/create', 'Log in (or sign up for free) to make your own games.'); return; }
+  if (me.banned) { bannedPage(); return; }
   let g;
   if (id) {
     app.append(h('p', { class: 'muted' }, 'Loading…'));
@@ -1763,6 +1829,7 @@ async function viewImport(params) {
   const pg = raw ? parsePgPayload(raw) : null;
   if (raw && !pg) store.del(PKEY, true);
   const me = api.me();
+  if (me && me.banned) { bannedPage(); return; }
 
   app.append(pageTitle('Import games', 'Bring in games from PurposeGames, or load a game file~ I\'ll keep the original creator\'s name on every one ♡', 'wink'));
 
@@ -1957,7 +2024,7 @@ function viewAccount(params) {
       : say('cat', 76, h('b', null, 'Your account ☆'), { center: true, name: false }),
     h('div', null, h('label', { class: 'f' }, 'Player name (shown on games and leaderboards)'), name,
       h('p', { class: 'muted small', style: { margin: '5px 0 0' } }, '3 to 24 letters, numbers, - or _. Tip: don\'t use your real name.')),
-    msg, h('div', null, btn),
+    msg, me.banned ? h('div', { class: 'err' }, 'Banned accounts can\'t change their player name.') : h('div', null, btn),
     h('div', { class: 'note' }, 'Signed in as ', h('b', null, me.email || ''), me.provider === 'google' ? ' with Google' : '', '. Only you can see your email.'),
     me.isMod ? h('div', { class: 'okmsg' }, '☆ You\'re a moderator. You can delete any game and review reports on the ', h('a', { href: '#/mod' }, 'Moderation page'), '.') : null);
   form.addEventListener('submit', async e => {
@@ -1998,53 +2065,133 @@ async function viewMod() {
   }
   const gen = renderGen;
   const list = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading reports…'));
-  app.append(...[pageTitle('Moderation', 'Games players have reported show up here. Open a game to check it, then delete it or keep it~', 'normal'),
+
+  // ---------- Players: find, ban, unban, delete ----------
+  const pSearch = h('input', { class: 'inp search', type: 'search', placeholder: 'Type a player name…', 'aria-label': 'Player name', maxlength: '24', style: { flex: '1 1 220px', width: 'auto', minWidth: '0' } });
+  const pList = h('div');
+  const pHead = h('div', { class: 'small muted', style: { margin: '10px 0 2px' } });
+  const playersCard = h('div', { class: 'card stack', id: 'players' },
+    h('h2', { style: { margin: 0 } }, 'Players'),
+    h('p', { class: 'small muted', style: { margin: 0 } }, 'Banned players can still play, but can\'t make games, save scores, send reports or change their name, and their games and scores are hidden. Deleting an account removes the player with all their games, scores and pictures, forever.'),
+    h('form', { class: 'row', onsubmit: e => { e.preventDefault(); findPlayers(); } }, pSearch, h('button', { class: 'btn sm', type: 'submit' }, 'Find player')),
+    pHead, pList);
+  let pTok = 0;
+  async function findPlayers() {
+    const my = ++pTok, q = pSearch.value.trim();
+    pHead.textContent = q ? 'Players matching "' + q + '"' : 'Banned players';
+    pList.replaceChildren(h('p', { class: 'muted' }, 'Searching…'));
+    let rows;
+    try { rows = await api.modFindPlayers(q); } catch (e) { if (my === pTok) pList.replaceChildren(h('p', { class: 'err' }, errText(e))); return; }
+    if (my !== pTok || gen !== renderGen) return;
+    if (!rows.length) { pList.replaceChildren(h('p', { class: 'muted' }, q ? 'No player has a name like that.' : 'Nobody is banned right now. ☆')); return; }
+    pList.replaceChildren(...rows.map(playerRow));
+  }
+  function playerRow(pl) {
+    const row = h('div', { class: 'prow' });
+    const info = h('div', null,
+      h('div', null, h('span', { class: 'pname' }, pl.username), ' ',
+        pl.banned ? h('span', { class: 'bantag' }, 'Banned') : null, ' ',
+        pl.is_mod ? h('span', { class: 'tag' }, pl.is_me ? 'You (moderator)' : 'Moderator') : null),
+      h('div', { class: 'small muted' }, plural(Number(pl.games) || 0, 'game'),
+        pl.created_at ? ' · joined ' + new Date(pl.created_at).toLocaleDateString() : '',
+        pl.banned && pl.ban_reason ? ' · reason: "' + pl.ban_reason + '"' : ''));
+    const acts = h('div', { class: 'acts' });
+    row.append(info, acts);
+    if (pl.is_mod || pl.is_me) { acts.append(h('span', { class: 'small muted' }, 'Moderators can\'t be banned or deleted here.')); return row; }
+    const busy = on => acts.querySelectorAll('button,input').forEach(x => { x.disabled = on; });
+    if (pl.banned) {
+      acts.append(h('button', { class: 'btn light sm', type: 'button', onclick: async () => {
+        busy(true);
+        try { await api.modUnban(pl.id); toast(pl.username + ' is no longer banned'); findPlayers(); } catch (e) { toast(errText(e), true); busy(false); }
+      } }, 'Unban'));
+    } else {
+      const banBtn = h('button', { class: 'btn light sm', type: 'button' }, '⛔ Ban');
+      banBtn.addEventListener('click', () => {
+        const reason = h('input', { class: 'inp', placeholder: 'Reason (optional, the player sees it)', maxlength: '300', style: { minWidth: '220px' } });
+        const yes = h('button', { class: 'btn danger sm', type: 'button' }, 'Ban ' + pl.username);
+        yes.addEventListener('click', async () => {
+          busy(true);
+          try { await api.modBan(pl.id, reason.value.trim()); toast(pl.username + ' is banned'); findPlayers(); } catch (e) { toast(errText(e), true); busy(false); }
+        });
+        acts.replaceChildren(reason, yes, h('button', { class: 'btn light sm', type: 'button', onclick: () => row.replaceWith(playerRow(pl)) }, 'Cancel'));
+        reason.focus();
+      });
+      acts.append(banBtn);
+    }
+    const delBtn = h('button', { class: 'btn danger sm', type: 'button' }, icon('trash', 16), 'Delete account');
+    let armed = false, t;
+    delBtn.addEventListener('click', async () => {
+      if (!armed) { armed = true; delBtn.classList.add('armed'); delBtn.lastChild.textContent = 'Click again: deletes ' + pl.username + ' and all their games forever'; t = setTimeout(() => { armed = false; delBtn.classList.remove('armed'); delBtn.lastChild.textContent = 'Delete account'; }, 5000); return; }
+      clearTimeout(t); busy(true);
+      try { await api.modDeletePlayer(pl.id); toast(pl.username + '\'s account was deleted'); refreshModBadge(true); loadReports(); findPlayers(); }
+      catch (e) { toast(errText(e), true); busy(false); }
+    });
+    onCleanup(() => clearTimeout(t));
+    acts.append(delBtn);
+    return row;
+  }
+  function managePlayer(name) {
+    pSearch.value = name; findPlayers();
+    playersCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  app.append(...[pageTitle('Moderation', 'Check games players have reported, and ban or delete players who break the rules~', 'normal'),
     DEMO ? h('div', { class: 'note', style: { marginBottom: '14px' } }, 'Demo mode: everyone is a moderator so you can try this page. On your real site, only people you add in Supabase are.') : null,
-    list].filter(Boolean));
-  let items;
-  try { items = await api.modReports(); }
-  catch (e) { if (gen === renderGen) list.replaceChildren(h('p', { class: 'err' }, errText(e))); return; }
-  if (gen !== renderGen) return;
+    h('h2', null, 'Reported games'),
+    list,
+    h('div', { style: { height: '22px' } }),
+    playersCard].filter(Boolean));
+  findPlayers();
+
+  // ---------- Reported games ----------
   function empty() {
     list.replaceChildren(h('div', { class: 'card empty' }, say('sparkle', 72, [h('b', null, 'No reports right now! ☆'), h('div', null, 'Everything looks nice and tidy~')], { center: true, name: false })));
   }
-  if (!items.length) { empty(); refreshModBadge(true); return; }
   function removeCard(card) { card.remove(); if (!list.children.length) empty(); refreshModBadge(true); }
-  list.replaceChildren(...items.map((it, i) => {
-    const playLink = '#/play/' + encodeURIComponent(it.id);
-    const card = h('div', { class: 'card ' + themeFor(i) });
-    const delBtn = h('button', { class: 'btn danger sm', type: 'button' }, icon('trash', 16), 'Delete game');
-    const keepBtn = h('button', { class: 'btn light sm', type: 'button', title: 'Keep the game and clear its reports' }, 'Keep game (dismiss reports)');
-    let armed = false, t;
-    delBtn.addEventListener('click', async () => {
-      if (!armed) { armed = true; delBtn.classList.add('armed'); delBtn.lastChild.textContent = 'Click again to delete forever'; t = setTimeout(() => { armed = false; delBtn.classList.remove('armed'); delBtn.lastChild.textContent = 'Delete game'; }, 5000); return; }
-      clearTimeout(t); delBtn.disabled = keepBtn.disabled = true;
-      try { await api.modDeleteGame(it.id); toast('Deleted "' + it.title + '"'); removeCard(card); }
-      catch (e) { toast(errText(e), true); delBtn.disabled = keepBtn.disabled = false; }
-    });
-    onCleanup(() => clearTimeout(t));
-    keepBtn.addEventListener('click', async () => {
-      delBtn.disabled = keepBtn.disabled = true;
-      try { await api.modDismiss(it.id); toast('Reports cleared. The game stays.'); removeCard(card); }
-      catch (e) { toast(errText(e), true); delBtn.disabled = keepBtn.disabled = false; }
-    });
-    card.append(h('div', { class: 'modcard' },
-      h('a', { href: playLink }, h('img', { class: 'mthumb', src: safeImg(it.image_url), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: e => { e.target.style.visibility = 'hidden'; } })),
-      h('div', { class: 'stack', style: { gap: '8px' } },
-        h('div', null,
-          h('h2', { style: { margin: 0 } }, h('a', { href: playLink }, it.title)),
-          h('div', { class: 'row small muted', style: { gap: '8px' } },
-            h('span', null, 'by ', h('b', null, it.owner_name)),
-            h('span', { class: 'modtag' }, plural(it.report_count, 'report')),
-            it.is_public ? null : h('span', { class: 'tag' }, 'Unlisted'))),
-        h('ul', { class: 'small' }, (it.reports || []).map(r => h('li', null,
-          h('b', null, reasonLabel(r.reason)),
-          r.details ? [': ', h('span', null, '"' + r.details + '"')] : null,
-          h('span', { class: 'muted' }, ' · from ' + (r.reporter || 'a deleted player') + (r.at ? ' · ' + new Date(r.at).toLocaleDateString() : ''))))),
-        h('div', { class: 'row' }, h('a', { class: 'btn light sm', href: playLink }, 'Open game'), keepBtn, delBtn))));
-    return card;
-  }));
-  refreshModBadge(true);
+  async function loadReports() {
+    let items;
+    try { items = await api.modReports(); }
+    catch (e) { if (gen === renderGen) list.replaceChildren(h('p', { class: 'err' }, errText(e))); return; }
+    if (gen !== renderGen) return;
+    refreshModBadge(true);
+    if (!items.length) { empty(); return; }
+    list.replaceChildren(...items.map((it, i) => {
+      const playLink = '#/play/' + encodeURIComponent(it.id);
+      const card = h('div', { class: 'card ' + themeFor(i) });
+      const delBtn = h('button', { class: 'btn danger sm', type: 'button' }, icon('trash', 16), 'Delete game');
+      const keepBtn = h('button', { class: 'btn light sm', type: 'button', title: 'Keep the game and clear its reports' }, 'Keep game (dismiss reports)');
+      let armed = false, t;
+      delBtn.addEventListener('click', async () => {
+        if (!armed) { armed = true; delBtn.classList.add('armed'); delBtn.lastChild.textContent = 'Click again to delete forever'; t = setTimeout(() => { armed = false; delBtn.classList.remove('armed'); delBtn.lastChild.textContent = 'Delete game'; }, 5000); return; }
+        clearTimeout(t); delBtn.disabled = keepBtn.disabled = true;
+        try { await api.modDeleteGame(it.id); toast('Deleted "' + it.title + '"'); removeCard(card); }
+        catch (e) { toast(errText(e), true); delBtn.disabled = keepBtn.disabled = false; }
+      });
+      onCleanup(() => clearTimeout(t));
+      keepBtn.addEventListener('click', async () => {
+        delBtn.disabled = keepBtn.disabled = true;
+        try { await api.modDismiss(it.id); toast('Reports cleared. The game stays.'); removeCard(card); }
+        catch (e) { toast(errText(e), true); delBtn.disabled = keepBtn.disabled = false; }
+      });
+      card.append(h('div', { class: 'modcard' },
+        h('a', { href: playLink }, h('img', { class: 'mthumb', src: safeImg(it.image_url), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: e => { e.target.style.visibility = 'hidden'; } })),
+        h('div', { class: 'stack', style: { gap: '8px' } },
+          h('div', null,
+            h('h2', { style: { margin: 0 } }, h('a', { href: playLink }, it.title)),
+            h('div', { class: 'row small muted', style: { gap: '8px' } },
+              h('span', null, 'by ', h('b', null, it.owner_name)),
+              h('span', { class: 'modtag' }, plural(it.report_count, 'report')),
+              it.is_public ? null : h('span', { class: 'tag' }, 'Unlisted'))),
+          h('ul', { class: 'small' }, (it.reports || []).map(r => h('li', null,
+            h('b', null, reasonLabel(r.reason)),
+            r.details ? [': ', h('span', null, '"' + r.details + '"')] : null,
+            h('span', { class: 'muted' }, ' · from ' + (r.reporter || 'a deleted player') + (r.at ? ' · ' + new Date(r.at).toLocaleDateString() : ''))))),
+          h('div', { class: 'row' }, h('a', { class: 'btn light sm', href: playLink }, 'Open game'), keepBtn, delBtn,
+            h('button', { class: 'btn light sm', type: 'button', onclick: () => managePlayer(it.owner_name) }, 'Ban or delete creator…')))));
+      return card;
+    }));
+  }
+  await loadReports();
 }
 
 function viewPrivacy() {
@@ -2060,6 +2207,8 @@ function viewPrivacy() {
           h('li', null, h('b', null, 'Games you make: '), 'the picture, dots, title and settings. Public games can be seen by anyone; unlisted games by anyone with the link.'),
           h('li', null, h('b', null, 'Your scores: '), 'shown on each game\'s leaderboard.'),
           h('li', null, h('b', null, 'Reports you send: '), 'only the site\'s moderators can see them, along with your player name. The game\'s creator can\'t.'))),
+      sec('Moderation',
+        h('p', null, 'The site\'s moderators can delete games, ban accounts that break the rules, or delete them along with everything they made. Moderators never see your email or password.')),
       sec('Signing in with Google',
         h('p', null, 'If you use Google to sign in, Google tells this site your email address and name. Your name is not shown anywhere: you get a random player name instead, which you can change. This site never sees your Google password.')),
       sec('What we don\'t do',
