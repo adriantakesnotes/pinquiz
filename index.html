@@ -93,6 +93,15 @@ h2{font-size:1.3rem;margin:0 0 12px;font-weight:600}
 .btn.light:hover{background:var(--lav1);filter:none}
 .btn.danger{background:#fff0f2;color:var(--coral3);box-shadow:inset 0 0 0 2px #ffc2cb,0 3px 0 #ffd6dc}
 .btn.danger.armed{background:var(--coral3);color:#fff;box-shadow:0 3px 0 #9e2a40}
+.navbadge{display:inline-block;min-width:20px;margin-left:5px;padding:0 6px;border-radius:999px;background:var(--coral3);color:#fff;font-size:.78rem;line-height:20px;text-align:center}
+.nav a.on .navbadge{background:#fff;color:var(--coral3)}
+.reportbox{border:2px dashed var(--pink2);border-radius:18px;padding:14px 16px;background:#fff}
+.modcard{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:start}
+.modcard .mthumb{width:150px;aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:var(--pink1);box-shadow:inset 0 0 0 2px var(--pink2)}
+.modcard ul{margin:6px 0 0;padding-left:20px}
+.modcard li{margin:4px 0}
+.modtag{display:inline-block;background:var(--pink1);color:var(--pink3);font-family:var(--head);font-weight:600;font-size:.8rem;padding:1px 9px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--pink2)}
+@media (max-width:620px){.modcard{grid-template-columns:1fr}.modcard .mthumb{width:100%;aspect-ratio:16/7}}
 .btn.sm{padding:6px 14px;font-size:.92rem;min-height:36px}
 .btn.big{padding:13px 30px;font-size:1.2rem}
 label.f{display:block;font-family:var(--head);font-weight:600;font-size:.95rem;margin-bottom:5px;color:var(--c3)}
@@ -466,12 +475,22 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '7';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '8';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
 const CATEGORIES = ['Geography', 'Science', 'Anatomy', 'History', 'Language', 'Math', 'Art & Music', 'Sports', 'Other'];
 const MAX_PINS = 300;
+// Reasons a player can pick when reporting a game
+const REPORT_REASONS = [
+  ['inappropriate', 'Not appropriate (rude, scary or grown-up content)'],
+  ['hateful',       'Hateful, bullying or mean to someone'],
+  ['spam',          'Spam, nonsense or a test game'],
+  ['credit',        'Copied without credit to the real creator'],
+  ['broken',        'Broken: wrong answers or a missing picture'],
+  ['other',         'Something else']
+];
+const reasonLabel = v => (REPORT_REASONS.find(r => r[0] === v) || [v, v])[1];
 // How many chances a player gets. The game creator picks one of these.
 const CHANCES = [
   { v: 'all',     label: 'Unlimited (ends when all found)',   short: 'Unlimited tries',      rule: 'Keep clicking until you find every dot. Wrong clicks lower your score.' },
@@ -575,6 +594,8 @@ function errText(e) {
   if (/User already registered/i.test(m)) return 'There is already an account with that email. Try logging in.';
   if (/Failed to fetch|NetworkError/i.test(m)) return 'Could not reach the server. Check your internet connection.';
   if (/rate limit/i.test(m)) return 'Too many attempts right now. Please wait a few minutes and try again.';
+  if (/reports_game_id_reporter_id_key|already reported/i.test(m)) return 'You already reported this game. Thank you! ♡';
+  if (/(reports|mod_\w+|is_moderator)/.test(m) && /schema cache|does not exist|Could not find/i.test(m)) return 'Reports and moderation aren\'t switched on yet. The site owner needs to run the newest setup.sql in Supabase.';
   if (/duplicate key|profiles_username_lower|already taken/i.test(m)) return 'That name is already taken. Please pick another.';
   if (/profiles_username_format/i.test(m)) return 'Names can only use letters, numbers, - and _ (3 to 24 characters).';
   return m;
@@ -653,12 +674,16 @@ function fileName(s) { return (s || 'game').replace(/[^A-Za-z0-9 _.-]+/g, '').tr
    Backend 1: Supabase (the real, online database)
    ===================================================================== */
 function makeSupabaseBackend() {
-  const sb = window.supabase.createClient(CFG.SUPABASE_URL.trim(), CFG.SUPABASE_KEY.trim());
-  let user = null, profile = null;
+  // only the main address is needed (e.g. https://abcd.supabase.co); extra bits like /rest/v1/ are removed
+  const baseUrl = CFG.SUPABASE_URL.trim().replace(/\/(rest|auth|storage)\/v1.*$/i, '').replace(/\/+$/, '');
+  const sb = window.supabase.createClient(baseUrl, CFG.SUPABASE_KEY.trim());
+  let user = null, profile = null, isMod = false;
   async function loadProfile() {
-    if (!user) { profile = null; return; }
-    const { data } = await sb.from('profiles').select('id,username').eq('id', user.id).maybeSingle();
-    profile = data;
+    if (!user) { profile = null; isMod = false; return; }
+    const [{ data }, mod] = await Promise.all([
+      sb.from('profiles').select('id,username').eq('id', user.id).maybeSingle(),
+      sb.rpc('is_moderator').then(r => r.data === true, () => false)]);
+    profile = data; isMod = mod;
   }
   function need() { if (!user) throw new Error('Please log in first.'); }
   return {
@@ -679,7 +704,7 @@ function makeSupabaseBackend() {
       if (!user) return null;
       const provider = (user.app_metadata && user.app_metadata.provider) || 'email';
       const fresh = user.created_at && Date.now() - Date.parse(user.created_at) < 3 * 60 * 1000;
-      return { id: user.id, email: user.email, provider, newGoogle: provider === 'google' && !!fresh,
+      return { id: user.id, email: user.email, provider, newGoogle: provider === 'google' && !!fresh, isMod,
         username: (profile && profile.username) || (user.user_metadata && user.user_metadata.username) || 'player' };
     },
     async signInWithGoogle() {
@@ -780,7 +805,32 @@ function makeSupabaseBackend() {
       if (error) throw error;
       return data && data[0] ? { rank: data[0].rank, score: data[0].score, time_ms: data[0].time_ms, mistakes: data[0].mistakes, players: data[0].players } : null;
     },
-    async bumpPlays(id) { await sb.rpc('increment_plays', { gid: id }); }
+    async bumpPlays(id) { await sb.rpc('increment_plays', { gid: id }); },
+    // ---- reports & moderation ----
+    async reportGame(gameId, reason, details) {
+      need();
+      const { error } = await sb.from('reports').insert({ game_id: gameId, reason, details: details || '' });
+      if (error && error.code === '23505') throw new Error('You already reported this game. Thank you! ♡');
+      if (error) throw error;
+    },
+    async modReports() {
+      const { data, error } = await sb.rpc('mod_reports');
+      if (error) throw error; return data || [];
+    },
+    async modReportCount() {
+      if (!isMod) return 0;
+      const { data, error } = await sb.rpc('mod_report_count');
+      if (error) throw error; return data || 0;
+    },
+    async modDismiss(gameId) {
+      const { error } = await sb.rpc('mod_dismiss_reports', { gid: gameId });
+      if (error) throw error;
+    },
+    async modDeleteGame(gameId) {
+      const { data: path, error } = await sb.rpc('mod_delete_game', { gid: gameId });
+      if (error) throw error;
+      if (path) await sb.storage.from('game-images').remove([path]).catch(() => {});
+    }
   };
 }
 
@@ -792,6 +842,7 @@ function makeDemoBackend() {
   let db = null;
   try { db = JSON.parse(store.get(KEY) || 'null'); } catch (e) { db = null; }
   if (!db || !Array.isArray(db.games)) db = seedDemo();
+  if (!Array.isArray(db.reports)) db.reports = [];
   let warned = false;
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { if (!warned) { warned = true; toast('Demo storage is full — changes may not be kept after reloading.', true); } } }
   const ownerName = id => (db.users.find(u => u.id === id) || { username: 'unknown' }).username;
@@ -810,7 +861,8 @@ function makeDemoBackend() {
   let onChange = () => {};
   return {
     async init(cb) { onChange = cb; },
-    me() { const u = db.users.find(x => x.id === db.me); return u ? { id: u.id, email: u.email, username: u.username, provider: 'email' } : null; },
+    // in demo mode everyone who logs in is a moderator, so the Moderation page can be tried out
+    me() { const u = db.users.find(x => x.id === db.me); return u ? { id: u.id, email: u.email, username: u.username, provider: 'email', isMod: true } : null; },
     async signInWithGoogle() { throw new Error('Google sign-in works once the site is connected to Supabase and Google (see the setup guide).'); },
     async rename(name) {
       need();
@@ -821,7 +873,9 @@ function makeDemoBackend() {
     async deleteAccount() {
       need();
       const id = db.me;
+      const gone = new Set(db.games.filter(g => g.owner_id === id).map(g => g.id));
       db.games = db.games.filter(g => g.owner_id !== id); db.scores = db.scores.filter(x => x.user_id !== id);
+      db.reports = db.reports.filter(r => r.reporter_id !== id && !gone.has(r.game_id));
       db.users = db.users.filter(x => x.id !== id); db.me = null; save(); onChange('SIGNED_OUT');
     },
     async usernameTaken(n) { return db.users.some(u => u.username.toLowerCase() === n.toLowerCase()); },
@@ -861,7 +915,10 @@ function makeDemoBackend() {
       const row = Object.assign({ id: uid(), owner_id: db.me, plays: 0, created_at: now, updated_at: now }, gameFields(g, true));
       db.games.push(row); save(); return full(row);
     },
-    async deleteGame(g) { need(); db.games = db.games.filter(x => !(x.id === g.id && x.owner_id === db.me)); db.scores = db.scores.filter(s => s.game_id !== g.id); save(); },
+    async deleteGame(g) {
+      need(); const cur = db.games.find(x => x.id === g.id); if (!cur || cur.owner_id !== db.me) return;
+      db.games = db.games.filter(x => x.id !== g.id); db.scores = db.scores.filter(s => s.game_id !== g.id); db.reports = db.reports.filter(r => r.game_id !== g.id); save();
+    },
     async uploadImage(blob) { need(); return { url: await blobToDataUrl(blob), path: null }; },
     async removeImage() {},
     async addScore(gameId, score, time_ms, mistakes) {
@@ -875,7 +932,29 @@ function makeDemoBackend() {
       const all = demoBoard(gameId), mine = all.find(r => r.user_id === db.me);
       return mine ? { rank: mine.rank, score: mine.score, time_ms: mine.time_ms, mistakes: mine.mistakes, players: all.length } : null;
     },
-    async bumpPlays(id) { const g = db.games.find(x => x.id === id); if (g) { g.plays++; save(); } }
+    async bumpPlays(id) { const g = db.games.find(x => x.id === id); if (g) { g.plays++; save(); } },
+    async reportGame(gameId, reason, details) {
+      need();
+      if (!db.games.some(g => g.id === gameId)) throw new Error('Game not found');
+      if (db.reports.some(r => r.game_id === gameId && r.reporter_id === db.me)) throw new Error('You already reported this game. Thank you! ♡');
+      db.reports.push({ game_id: gameId, reporter_id: db.me, reason, details: details || '', at: new Date().toISOString() }); save();
+    },
+    async modReports() {
+      need();
+      const byGame = new Map();
+      db.reports.slice().sort((a, b) => (b.at > a.at ? 1 : -1)).forEach(r => {
+        const g = db.games.find(x => x.id === r.game_id); if (!g) return;
+        if (!byGame.has(g.id)) byGame.set(g.id, { id: g.id, title: g.title, image_url: g.image_url, image_path: g.image_path, is_public: g.is_public, owner_id: g.owner_id, owner_name: ownerName(g.owner_id), report_count: 0, last_at: r.at, reports: [] });
+        const x = byGame.get(g.id); x.report_count++; x.reports.push({ reason: r.reason, details: r.details, reporter: ownerName(r.reporter_id), at: r.at });
+      });
+      return [...byGame.values()];
+    },
+    async modReportCount() { return db.me ? new Set(db.reports.filter(r => db.games.some(g => g.id === r.game_id)).map(r => r.game_id)).size : 0; },
+    async modDismiss(gameId) { need(); db.reports = db.reports.filter(r => r.game_id !== gameId); save(); },
+    async modDeleteGame(gameId) {
+      need(); if (!db.games.some(g => g.id === gameId)) throw new Error('That game was already deleted.');
+      db.games = db.games.filter(g => g.id !== gameId); db.scores = db.scores.filter(s => s.game_id !== gameId); db.reports = db.reports.filter(r => r.game_id !== gameId); save();
+    }
   };
 }
 
@@ -930,6 +1009,7 @@ function seedDemo() {
   const t0 = Date.now();
   return {
     me: null,
+    reports: [{ game_id: 'demo-rainbow', reporter_id: 'demo-leo', reason: 'broken', details: 'The Violet dot looks a little off to me.', at: new Date(t0 - 600000).toISOString() }],
     users: [team, { id: 'demo-ava', username: 'AvaMaps', email: 'ava@example.com' }, { id: 'demo-leo', username: 'Leo_K', email: 'leo@example.com' }, { id: 'demo-mia', username: 'MiaQuiz', email: 'mia@example.com' }],
     // sample leaderboard entries so the demo isn't empty
     scores: [
@@ -958,8 +1038,10 @@ function renderHeader(active) {
   document.getElementById('sitename').textContent = SITE_NAME;
   const me = api && api.me();
   const links = [['', 'Browse'], ['create', 'Create'], ['import', 'Import'], ['mine', 'My games']];
+  if (me && me.isMod) links.push(['mod', 'Moderation']);
   const nav = document.getElementById('nav');
-  nav.replaceChildren(...links.map(([p, t]) => h('a', { href: '#/' + p, class: active === p ? 'on' : null }, t)));
+  nav.replaceChildren(...links.map(([p, t]) => h('a', { href: '#/' + p, class: active === p ? 'on' : null }, t, p === 'mod' ? modBadge : null)));
+  if (me && me.isMod) refreshModBadge(false);
   const ub = document.getElementById('userbox');
   if (me) {
     ub.replaceChildren(
@@ -968,6 +1050,15 @@ function renderHeader(active) {
   } else {
     ub.replaceChildren(h('a', { class: 'btn sm light', href: '#/login' }, 'Log in'), h('a', { class: 'btn sm accent', href: '#/signup' }, 'Sign up'));
   }
+}
+// the little number next to "Moderation" = how many games have open reports
+const modBadge = h('span', { class: 'navbadge', hidden: true, title: 'Games with reports waiting' });
+let modCountAt = 0, modCountFor = '';
+function refreshModBadge(force) {
+  const who = (api.me() || {}).id || '';
+  if (!force && who === modCountFor && Date.now() - modCountAt < 60000) return;
+  modCountAt = Date.now(); modCountFor = who;
+  api.modReportCount().then(n => { modBadge.textContent = String(n); modBadge.hidden = !n; }, () => { modBadge.hidden = true; });
 }
 let currentView = '';
 function parseHash() {
@@ -1003,6 +1094,7 @@ async function render() {
       case 'reset': viewReset(); break;
       case 'account': viewAccount(params); break;
       case 'privacy': viewPrivacy(); break;
+      case 'mod': await viewMod(); break;
       default: await viewHome();
     }
   } catch (e) {
@@ -1284,6 +1376,52 @@ async function viewPlay(id) {
     } catch (e) { board.replaceChildren(h('p', { class: 'muted' }, 'Could not load the leaderboard.')); }
   }
 
+  // ---- Report this game (players) ----
+  const reportArea = h('div');
+  const reportBtn = h('button', { class: 'btn light sm', type: 'button' }, '⚑ Report');
+  reportBtn.addEventListener('click', () => {
+    if (!api.me()) { go('/login?next=' + encodeURIComponent('/play/' + g.id)); return; }
+    if (reportArea.firstChild) { reportArea.replaceChildren(); return; }
+    const reason = h('select', { class: 'inp', 'aria-label': 'Reason' }, h('option', { value: '' }, 'Choose a reason…'), REPORT_REASONS.map(([v, t]) => h('option', { value: v }, t)));
+    const details = h('textarea', { class: 'inp', rows: '3', maxlength: '500', placeholder: 'Anything else the site owner should know? (optional)' });
+    const msg = h('div');
+    const send = h('button', { class: 'btn accent sm', type: 'submit' }, 'Send report');
+    const form = h('form', { class: 'reportbox stack' },
+      h('b', null, 'Report "' + g.title + '"'),
+      h('p', { class: 'small muted', style: { margin: 0 } }, 'Only the site owner sees reports. The game\'s creator won\'t see your name.'),
+      reason, details, msg,
+      h('div', { class: 'row' }, send, h('button', { class: 'btn light sm', type: 'button', onclick: () => reportArea.replaceChildren() }, 'Cancel')));
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!reason.value) { msg.replaceChildren(h('div', { class: 'err' }, 'Please choose a reason.')); return; }
+      send.disabled = true;
+      try {
+        await api.reportGame(g.id, reason.value, details.value.trim());
+        reportArea.replaceChildren(h('div', { class: 'okmsg' }, 'Thank you! Your report was sent to the site owner. ♡'));
+      } catch (e2) {
+        const t = errText(e2);
+        if (/already reported/i.test(t)) reportArea.replaceChildren(h('div', { class: 'okmsg' }, t));
+        else { msg.replaceChildren(h('div', { class: 'err' }, t)); send.disabled = false; }
+      }
+    });
+    reportArea.replaceChildren(form);
+    reason.focus();
+  });
+
+  // ---- Delete any game (moderators only) ----
+  let modDel = null;
+  if (me && me.isMod) {
+    modDel = h('button', { class: 'btn danger sm', type: 'button', title: 'Only moderators see this button' }, icon('trash', 16), 'Delete (moderator)');
+    let armed = false, t;
+    modDel.addEventListener('click', async () => {
+      if (!armed) { armed = true; modDel.classList.add('armed'); modDel.lastChild.textContent = 'Click again to delete this game forever'; t = setTimeout(() => { armed = false; modDel.classList.remove('armed'); modDel.lastChild.textContent = 'Delete (moderator)'; }, 5000); return; }
+      clearTimeout(t); modDel.disabled = true;
+      try { await api.modDeleteGame(g.id); refreshModBadge(true); toast('Game deleted'); go('/'); }
+      catch (e) { toast(errText(e), true); modDel.disabled = false; }
+    });
+    onCleanup(() => clearTimeout(t));
+  }
+
   const copyBtn = h('button', { class: 'btn light sm' }, icon('copy', 16), 'Make my own copy');
   copyBtn.addEventListener('click', async () => {
     if (!api.me()) { go('/login?next=' + encodeURIComponent('/play/' + g.id)); return; }
@@ -1309,7 +1447,10 @@ async function viewPlay(id) {
         h('div', { class: 'row' },
           h('button', { class: 'btn light sm', onclick: start }, '↻ Restart'),
           isOwner ? h('a', { class: 'btn light sm', href: '#/edit/' + encodeURIComponent(g.id) }, icon('edit', 16), 'Edit') : copyBtn,
-          isOwner ? h('button', { class: 'btn light sm', onclick: () => downloadJSON(fileName(g.title) + '.pinquiz.json', gameFile(g)) }, icon('dl', 16), 'Download game file') : null),
+          isOwner ? h('button', { class: 'btn light sm', onclick: () => downloadJSON(fileName(g.title) + '.pinquiz.json', gameFile(g)) }, icon('dl', 16), 'Download game file') : null,
+          isOwner ? null : reportBtn,
+          modDel),
+        reportArea,
         g.description ? h('p', null, g.description) : null),
       h('aside', { class: 'card u2' },
         h('div', { class: 'lbtitle' }, artEl(hoshiSVG(42, 'happy')), h('h2', null, 'Leaderboard')),
@@ -1817,7 +1958,8 @@ function viewAccount(params) {
     h('div', null, h('label', { class: 'f' }, 'Player name (shown on games and leaderboards)'), name,
       h('p', { class: 'muted small', style: { margin: '5px 0 0' } }, '3 to 24 letters, numbers, - or _. Tip: don\'t use your real name.')),
     msg, h('div', null, btn),
-    h('div', { class: 'note' }, 'Signed in as ', h('b', null, me.email || ''), me.provider === 'google' ? ' with Google' : '', '. Only you can see your email.'));
+    h('div', { class: 'note' }, 'Signed in as ', h('b', null, me.email || ''), me.provider === 'google' ? ' with Google' : '', '. Only you can see your email.'),
+    me.isMod ? h('div', { class: 'okmsg' }, '☆ You\'re a moderator. You can delete any game and review reports on the ', h('a', { href: '#/mod' }, 'Moderation page'), '.') : null);
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const v = name.value.trim();
@@ -1844,6 +1986,67 @@ function viewAccount(params) {
       h('div', null, delBtn)),
     h('p', { class: 'small', style: { textAlign: 'center' } }, h('a', { href: '#/privacy' }, 'What this site keeps about you'))));
 }
+/* =====================================================================
+   VIEW: Moderation (moderators only)
+   ===================================================================== */
+async function viewMod() {
+  const me = api.me();
+  if (!me) { needLogin('/mod'); return; }
+  if (!me.isMod) {
+    app.append(h('div', { class: 'card authbox stack' }, say('think', 70, [h('b', null, 'This page is for moderators only.'), h('div', null, 'If you run this site, see "Make yourself a moderator" in the setup guide.')], { center: true, name: false }), h('a', { class: 'btn', href: '#/' }, 'Browse games')));
+    return;
+  }
+  const gen = renderGen;
+  const list = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading reports…'));
+  app.append(...[pageTitle('Moderation', 'Games players have reported show up here. Open a game to check it, then delete it or keep it~', 'normal'),
+    DEMO ? h('div', { class: 'note', style: { marginBottom: '14px' } }, 'Demo mode: everyone is a moderator so you can try this page. On your real site, only people you add in Supabase are.') : null,
+    list].filter(Boolean));
+  let items;
+  try { items = await api.modReports(); }
+  catch (e) { if (gen === renderGen) list.replaceChildren(h('p', { class: 'err' }, errText(e))); return; }
+  if (gen !== renderGen) return;
+  function empty() {
+    list.replaceChildren(h('div', { class: 'card empty' }, say('sparkle', 72, [h('b', null, 'No reports right now! ☆'), h('div', null, 'Everything looks nice and tidy~')], { center: true, name: false })));
+  }
+  if (!items.length) { empty(); refreshModBadge(true); return; }
+  function removeCard(card) { card.remove(); if (!list.children.length) empty(); refreshModBadge(true); }
+  list.replaceChildren(...items.map((it, i) => {
+    const playLink = '#/play/' + encodeURIComponent(it.id);
+    const card = h('div', { class: 'card ' + themeFor(i) });
+    const delBtn = h('button', { class: 'btn danger sm', type: 'button' }, icon('trash', 16), 'Delete game');
+    const keepBtn = h('button', { class: 'btn light sm', type: 'button', title: 'Keep the game and clear its reports' }, 'Keep game (dismiss reports)');
+    let armed = false, t;
+    delBtn.addEventListener('click', async () => {
+      if (!armed) { armed = true; delBtn.classList.add('armed'); delBtn.lastChild.textContent = 'Click again to delete forever'; t = setTimeout(() => { armed = false; delBtn.classList.remove('armed'); delBtn.lastChild.textContent = 'Delete game'; }, 5000); return; }
+      clearTimeout(t); delBtn.disabled = keepBtn.disabled = true;
+      try { await api.modDeleteGame(it.id); toast('Deleted "' + it.title + '"'); removeCard(card); }
+      catch (e) { toast(errText(e), true); delBtn.disabled = keepBtn.disabled = false; }
+    });
+    onCleanup(() => clearTimeout(t));
+    keepBtn.addEventListener('click', async () => {
+      delBtn.disabled = keepBtn.disabled = true;
+      try { await api.modDismiss(it.id); toast('Reports cleared. The game stays.'); removeCard(card); }
+      catch (e) { toast(errText(e), true); delBtn.disabled = keepBtn.disabled = false; }
+    });
+    card.append(h('div', { class: 'modcard' },
+      h('a', { href: playLink }, h('img', { class: 'mthumb', src: safeImg(it.image_url), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: e => { e.target.style.visibility = 'hidden'; } })),
+      h('div', { class: 'stack', style: { gap: '8px' } },
+        h('div', null,
+          h('h2', { style: { margin: 0 } }, h('a', { href: playLink }, it.title)),
+          h('div', { class: 'row small muted', style: { gap: '8px' } },
+            h('span', null, 'by ', h('b', null, it.owner_name)),
+            h('span', { class: 'modtag' }, plural(it.report_count, 'report')),
+            it.is_public ? null : h('span', { class: 'tag' }, 'Unlisted'))),
+        h('ul', { class: 'small' }, (it.reports || []).map(r => h('li', null,
+          h('b', null, reasonLabel(r.reason)),
+          r.details ? [': ', h('span', null, '"' + r.details + '"')] : null,
+          h('span', { class: 'muted' }, ' · from ' + (r.reporter || 'a deleted player') + (r.at ? ' · ' + new Date(r.at).toLocaleDateString() : ''))))),
+        h('div', { class: 'row' }, h('a', { class: 'btn light sm', href: playLink }, 'Open game'), keepBtn, delBtn))));
+    return card;
+  }));
+  refreshModBadge(true);
+}
+
 function viewPrivacy() {
   const sec = (t, ...body) => h('div', null, h('h2', { style: { marginBottom: '4px' } }, t), ...body);
   app.append(h('div', { style: { maxWidth: '760px', margin: '0 auto' } },
@@ -1855,7 +2058,8 @@ function viewPrivacy() {
           h('li', null, h('b', null, 'Your email address: '), 'private. It\'s only used to log you in and to send password-reset emails.'),
           h('li', null, h('b', null, 'Your password: '), 'never stored as-is. It\'s kept only as a scrambled one-way code, so nobody can read it, not even the person who runs this site.'),
           h('li', null, h('b', null, 'Games you make: '), 'the picture, dots, title and settings. Public games can be seen by anyone; unlisted games by anyone with the link.'),
-          h('li', null, h('b', null, 'Your scores: '), 'shown on each game\'s leaderboard.'))),
+          h('li', null, h('b', null, 'Your scores: '), 'shown on each game\'s leaderboard.'),
+          h('li', null, h('b', null, 'Reports you send: '), 'only the site\'s moderators can see them, along with your player name. The game\'s creator can\'t.'))),
       sec('Signing in with Google',
         h('p', null, 'If you use Google to sign in, Google tells this site your email address and name. Your name is not shown anywhere: you get a random player name instead, which you can change. This site never sees your Google password.')),
       sec('What we don\'t do',
