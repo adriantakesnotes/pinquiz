@@ -102,6 +102,10 @@ body.hasbar #toasts{bottom:120px}
 .ptab[aria-selected=true]{background:var(--pink3);color:#fff;box-shadow:0 3px 0 #a93a6b}
 .ptab .n{display:inline-block;min-width:22px;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--pink1);color:var(--pink3);font-size:.85rem;line-height:22px;text-align:center}
 .ptab[aria-selected=true] .n{background:#fff}
+.waitbox{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:14px;background:var(--pink1);box-shadow:inset 0 0 0 2px var(--pink2)}
+.waitbox h3{margin:0;display:flex;align-items:center;gap:4px;font-size:1.05rem}
+.waitlist{max-height:340px;overflow:auto}
+.waitlist .prow{padding:9px 0;border-top-color:var(--pink2)}
 .codebox{font-family:var(--mono,monospace);font-size:1.05rem;font-weight:700;letter-spacing:.04em;background:var(--lav1);color:var(--lav3);padding:5px 12px;border-radius:10px;box-shadow:inset 0 0 0 1.5px var(--lav2);user-select:all}
 .onpill{display:inline-block;font-family:var(--head);font-weight:600;font-size:.85rem;padding:2px 11px;border-radius:999px}
 .onpill.on{background:var(--mint1);color:#17725b;box-shadow:inset 0 0 0 1.5px var(--mint2)}
@@ -560,7 +564,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '23';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '24';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -656,6 +660,15 @@ function safeLink(u) { return typeof u === 'string' && /^https?:\/\//i.test(u) ?
 function uid() { return (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2)); }
 function fmtTime(ms) { const t = Math.max(0, ms) / 1000; const m = Math.floor(t / 60); const s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
 function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+function timeAgo(when) {   // "just now", "5 minutes ago", "2 days ago", then the date
+  const t = new Date(when).getTime(); if (!isFinite(t)) return '';
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return plural(m, 'minute') + ' ago';
+  if (m < 60 * 24) return plural(Math.floor(m / 60), 'hour') + ' ago';
+  if (m < 60 * 24 * 14) return plural(Math.floor(m / 1440), 'day') + ' ago';
+  return 'on ' + new Date(t).toLocaleDateString();
+}
 function clamp01(v) { return Math.min(1, Math.max(0, v)); }
 function round4(v) { return Math.round(v * 10000) / 10000; }
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -1084,7 +1097,12 @@ function makeDemoBackend() {
     // demo mode: whoever is logged in counts as a moderator (and so a member)
     siteStatus() { return { private: !!db.site.private, member: !!db.me && isMemberId(db.me) }; },
     async redeemInvite(code) { need(); if ((code || '').trim().toLowerCase() !== db.site.code.toLowerCase()) return false; if (!db.members.includes(db.me)) db.members.push(db.me); save(); return true; },
-    async modSiteSettings() { need(); return { private: !!db.site.private, invite_code: db.site.code, members: db.members.length, accounts: db.users.length }; },
+    async modSiteSettings() {
+      need();
+      const waiting = db.users.filter(u => !db.members.includes(u.id) && u.id !== db.me).sort((a, b) => (b.created_at || 0) - (a.created_at || 0))
+        .map(u => ({ id: u.id, username: u.username, created_at: u.created_at || null, banned: isBanned(u.id) }));
+      return { private: !!db.site.private, invite_code: db.site.code, members: db.members.length, accounts: db.users.length, waiting_count: waiting.length, waiting };
+    },
     async modSetPrivate(on) { need(); db.site.private = !!on; save(); },
     async modSetInviteCode(code) { need(); const c = (code || '').trim(); if (!/^[A-Za-z0-9_-]{6,40}$/.test(c)) throw new Error('Invite codes need 6 to 40 letters, numbers, - or _ (no spaces).'); db.site.code = c; save(); },
     async modAddMember(uid) { need(); if (!db.members.includes(uid)) db.members.push(uid); save(); },
@@ -3070,7 +3088,7 @@ async function viewMod() {
     const busy = on => acts.querySelectorAll('button,input').forEach(x => { x.disabled = on; });
     if (pl.is_member === false) acts.append(h('button', { class: 'btn light sm', type: 'button', title: 'Make them a member without the invite code', onclick: async () => {
       busy(true);
-      try { await api.modAddMember(pl.id); toast(pl.username + ' is now a member ☆'); findPlayers(); } catch (e) { toast(errText(e), true); busy(false); }
+      try { await api.modAddMember(pl.id); toast(pl.username + ' is now a member ☆'); findPlayers(); loadSite(); } catch (e) { toast(errText(e), true); busy(false); }
     } }, '✓ Let in'));
     if (pl.banned) {
       acts.append(h('button', { class: 'btn light sm', type: 'button', onclick: async () => {
@@ -3136,7 +3154,7 @@ async function viewMod() {
       try { await api.modSetInviteCode(newCode.value.trim()); toast('Invite code changed. Current members stay members.'); loadSite(); }
       catch (e2) { toast(errText(e2), true); save.disabled = false; }
     });
-    siteCard.replaceChildren(
+    siteCard.replaceChildren(...[
       h('div', { class: 'row', style: { justifyContent: 'space-between' } },
         h('div', { class: 'row', style: { gap: '10px' } }, h('h2', { style: { margin: 0 } }, 'Private site'), h('span', { class: 'onpill ' + (st.private ? 'on' : 'off') }, st.private ? 'On' : 'Off')),
         toggle),
@@ -3145,8 +3163,44 @@ async function viewMod() {
         : 'Anyone can see and play, and everyone who signs up becomes a member. ' + st.members + ' of ' + plural(st.accounts, 'account') + ' are members.'),
       h('div', { class: 'row', style: { gap: '10px' } }, h('span', { class: 'small muted' }, 'Invite code:'), h('span', { class: 'codebox' }, st.invite_code || '(none)'),
         h('button', { class: 'btn light sm', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(st.invite_code); toast('Code copied ♪'); } catch (e) { toast('Code: ' + st.invite_code); } } }, icon('copy', 15), 'Copy')),
+      waitingBox(st),
       codeForm,
-      h('p', { class: 'small muted', style: { margin: 0 } }, 'Changing the code stops new people joining with the old one. Anyone who already joined stays a member. To let one person in without the code, find them under Players below and press "Let in".'));
+      h('p', { class: 'small muted', style: { margin: 0 } }, 'Changing the code stops new people joining with the old one. Anyone who already joined stays a member.')].filter(Boolean));
+  }
+  // people who signed up but haven't entered the invite code yet
+  function waitingBox(st) {
+    const box = h('div', { class: 'waitbox', id: 'waiting' });
+    if (!Array.isArray(st.waiting)) {   // the database hasn't been updated with the version 24 setup.sql yet
+      box.append(h('h3', null, 'Waiting to be let in'),
+        h('p', { class: 'small muted', style: { margin: 0 } }, 'To see this list, run the newest setup.sql in Supabase (SQL Editor). Until then, find people under Players below.'));
+      return box;
+    }
+    const n = Number(st.waiting_count) || st.waiting.length;
+    if (!n && !st.private) return null;   // public site and nobody waiting: nothing to show
+    box.append(h('h3', null, 'Waiting to be let in', n ? h('span', { class: 'navbadge waitcount' }, String(n)) : null));
+    if (!n) { box.append(h('p', { class: 'small muted', style: { margin: 0 } }, 'Nobody is waiting right now ☆')); return box; }
+    box.append(h('p', { class: 'small muted', style: { margin: 0 } }, st.private
+      ? 'These players signed up but haven\'t entered the invite code, so they can\'t see the site yet. Let in the ones you know.'
+      : 'These players signed up while the site was private and never entered the code. They can see the site while private mode is off. Letting them in keeps their access if you turn it back on.'));
+    const rows = h('div', { class: 'waitlist' });
+    for (const pl of st.waiting) {
+      const acts = h('div', { class: 'acts' });
+      const letIn = h('button', { class: 'btn accent sm', type: 'button', title: 'Make them a member without the invite code' }, '✓ Let in');
+      letIn.addEventListener('click', async () => {
+        acts.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        try { await api.modAddMember(pl.id); toast(pl.username + ' is now a member ☆'); loadSite(); if (pSearch.value.trim()) findPlayers(); }
+        catch (e) { toast(errText(e), true); acts.querySelectorAll('button').forEach(b => { b.disabled = false; }); }
+      });
+      acts.append(letIn, h('button', { class: 'btn light sm', type: 'button', title: 'Ban or delete this account in the Players box', onclick: () => managePlayer(pl.username) }, 'Ban or delete…'));
+      rows.append(h('div', { class: 'prow' },
+        h('div', null,
+          h('div', null, h('span', { class: 'pname' }, nameLink(pl.username)), pl.banned ? [' ', h('span', { class: 'bantag' }, 'Banned')] : null),
+          h('div', { class: 'small muted' }, pl.created_at ? 'Signed up ' + timeAgo(pl.created_at) : 'Signed up')),
+        acts));
+    }
+    box.append(rows);
+    if (n > st.waiting.length) box.append(h('p', { class: 'small muted', style: { margin: 0 } }, 'Showing the newest ' + st.waiting.length + ' of ' + n + '. Find others under Players below.'));
+    return box;
   }
 
   app.append(...[pageTitle('Moderation', 'Check games players have reported, and ban or delete players who break the rules~', 'normal'),
