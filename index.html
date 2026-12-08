@@ -1,0 +1,1926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hikari's PinQuiz</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ffd5e6'/%3E%3Cpolygon points='16,4 19.2,12.4 28,12.6 21,18 23.6,26.6 16,21.4 8.4,26.6 11,18 4,12.6 12.8,12.4' fill='%23ffd166' stroke='%23f0a830' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/fredoka@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/fredoka@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/fredoka@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/m-plus-rounded-1c@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/m-plus-rounded-1c@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/m-plus-rounded-1c@5/800.css">
+<style>
+/* Hikari-chan theme: pastel pink polka dots, dashed frames, rounded boxes with soft offset shadows.
+   Colours and fonts come from the hikari-chan-kawaii skill. */
+:root{
+  --ink:#4a3355; --muted:#7d6a92; --line:#f3dcea; --bg:#fffafd;
+  --pink:#ff86b6; --pink1:#fff2f7; --pink2:#ffd5e6; --pink3:#d14b85;
+  --lav:#a98bff; --lav1:#f6f2ff; --lav2:#e2d8ff; --lav3:#6e4fd6;
+  --mint:#4fcfae; --mint1:#eefcf7; --mint2:#c9f1e4; --mint3:#1f9677;
+  --sky:#62b6f5; --sky1:#eff8ff; --sky2:#cfe8fc; --sky3:#2b7fc0;
+  --sun:#f6b13d; --sun1:#fff9ea; --sun2:#ffe9b8; --sun3:#c27a05;
+  --star:#ffd166; --coral:#ff7a8e; --coral3:#d0435f;
+  --c:var(--pink); --c1:var(--pink1); --c2:var(--pink2); --c3:var(--pink3);
+  --head:'Fredoka','M PLUS Rounded 1c',system-ui,sans-serif;
+  --body:'M PLUS Rounded 1c','Fredoka',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+.u1{--c:var(--pink);--c1:var(--pink1);--c2:var(--pink2);--c3:var(--pink3)}
+.u2{--c:var(--lav);--c1:var(--lav1);--c2:var(--lav2);--c3:var(--lav3)}
+.u3{--c:var(--mint);--c1:var(--mint1);--c2:var(--mint2);--c3:var(--mint3)}
+.u4{--c:var(--sky);--c1:var(--sky1);--c2:var(--sky2);--c3:var(--sky3)}
+.u5{--c:var(--sun);--c1:var(--sun1);--c2:var(--sun2);--c3:var(--sun3)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--body);color:var(--ink);font-size:16px;line-height:1.55;min-height:100vh;display:flex;flex-direction:column;
+  background:radial-gradient(circle,#ffdcec 1.3px,transparent 1.9px) 0 0/18px 18px,var(--bg)}
+a{color:var(--pink3)}
+button,input,select,textarea{font:inherit;color:inherit}
+img{max-width:100%}
+b,strong{font-weight:800}
+.muted{color:var(--muted)}
+.small{font-size:.875rem}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- soft stars in the page corners (decoration only) ---------- */
+.deco{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.deco svg{position:absolute;opacity:.55}
+@media (max-width:700px){.deco{display:none}}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:0;z-index:50;background:linear-gradient(100deg,rgba(255,242,247,.96),rgba(246,242,255,.96));
+  border-bottom:2.5px dashed #ffc4dd;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.topbar-in{max-width:1180px;margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:8px;text-decoration:none;font-family:var(--head);font-weight:700;font-size:1.45rem;color:var(--pink3);
+  letter-spacing:-.01em;text-shadow:2px 2px 0 #fff,3px 3px 0 var(--pink2);white-space:nowrap}
+.logo .hk{flex:none;margin:-6px 0 -10px -4px}
+.nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+.nav a{color:var(--ink);text-decoration:none;padding:6px 14px;border-radius:999px;font-family:var(--head);font-weight:600;font-size:1rem}
+.nav a:hover{background:#fff;box-shadow:inset 0 0 0 2px var(--pink2)}
+.nav a.on{background:var(--pink3);color:#fff;box-shadow:0 2px 0 #a93a6b}
+.userbox{display:flex;align-items:center;gap:8px;font-family:var(--head);font-weight:600}
+.userbox .who{display:flex;align-items:center;gap:7px;color:var(--ink)}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--pink),var(--lav));color:#fff;display:grid;place-items:center;
+  font-weight:700;font-size:.95rem;box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px var(--pink2)}
+.demo-banner{position:relative;z-index:1;max-width:1180px;margin:14px auto 0;padding:0 20px;width:100%}
+.demo-banner div{background:var(--sun1);border:2px dashed #ffcf5c;color:#7a4e00;border-radius:16px;padding:8px 16px;font-size:.93rem}
+
+/* ---------- layout ---------- */
+main{position:relative;z-index:1;flex:1;width:100%;max-width:1180px;margin:0 auto;padding:24px 20px 50px}
+footer{position:relative;z-index:1;color:var(--muted);font-size:.88rem;text-align:center;padding:16px 20px 22px;border-top:2.5px dashed #ffc4dd;background:rgba(255,242,247,.7)}
+footer .foot{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+h1,h2,h3{font-family:var(--head);color:var(--pink3);letter-spacing:-.005em}
+h1{font-size:clamp(1.7rem,3.2vw,2.3rem);line-height:1.12;margin:0 0 6px;font-weight:700;text-wrap:balance}
+h2{font-size:1.3rem;margin:0 0 12px;font-weight:600}
+.card{background:#fff;border:2.4px solid var(--c2);border-radius:22px;box-shadow:4px 4px 0 var(--c2);padding:20px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.stack>*+*{margin-top:14px}
+
+/* ---------- buttons & inputs ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;padding:10px 20px;font-family:var(--head);
+  font-weight:600;font-size:1rem;cursor:pointer;text-decoration:none;background:var(--lav3);color:#fff;box-shadow:0 3px 0 #4e34a8;
+  transition:transform .06s,filter .15s;white-space:nowrap;min-height:44px}
+.btn:hover{filter:brightness(1.07)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #4e34a8}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.accent{background:#d9508a;box-shadow:0 3px 0 #a93a6b}
+.btn.accent:active{box-shadow:0 1px 0 #a93a6b}
+.btn.ghost{background:#fff;color:var(--pink3);box-shadow:inset 0 0 0 2.5px var(--pink),0 3px 0 var(--pink2)}
+.btn.light{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--lav2),0 3px 0 var(--lav2)}
+.btn.light:hover{background:var(--lav1);filter:none}
+.btn.danger{background:#fff0f2;color:var(--coral3);box-shadow:inset 0 0 0 2px #ffc2cb,0 3px 0 #ffd6dc}
+.btn.danger.armed{background:var(--coral3);color:#fff;box-shadow:0 3px 0 #9e2a40}
+.btn.sm{padding:6px 14px;font-size:.92rem;min-height:36px}
+.btn.big{padding:13px 30px;font-size:1.2rem}
+label.f{display:block;font-family:var(--head);font-weight:600;font-size:.95rem;margin-bottom:5px;color:var(--c3)}
+.inp{width:100%;border:2px solid var(--lav2);background:#fff;border-radius:14px;padding:10px 14px;outline:none;font-size:16px;min-height:44px}
+.inp:focus{border-color:var(--pink);box-shadow:0 0 0 4px var(--pink2)}
+textarea.inp{resize:vertical;min-height:76px}
+.err{background:#fff1ee;border:2px solid #ffa08f;color:#b32f45;border-radius:14px;padding:10px 14px;font-weight:700;font-size:.93rem}
+.note{background:var(--lav1);border:2px dashed var(--lav2);color:#5a3fb8;border-radius:14px;padding:10px 14px;font-size:.93rem}
+.okmsg{background:var(--mint1);border:2px solid var(--mint2);color:#17725b;border-radius:14px;padding:10px 14px;font-weight:700;font-size:.93rem}
+:focus-visible{outline:3px solid var(--lav);outline-offset:2px}
+
+/* ---------- Hikari speaking ---------- */
+.say{display:flex;align-items:flex-start;gap:12px}
+.say>.hk{flex:none;margin-top:-6px}
+.bubble{position:relative;flex:1;min-width:0;background:#fff;border:2.4px solid var(--c);border-radius:20px;padding:9px 15px 10px;box-shadow:3px 3px 0 var(--c2)}
+.bubble::before{content:"";position:absolute;left:-13px;top:22px;border:10px solid transparent;border-right:13px solid var(--c);border-left:0}
+.bubble::after{content:"";position:absolute;left:-9px;top:24.5px;border:7.5px solid transparent;border-right:10px solid #fff;border-left:0}
+.bubble .who-says{font-family:var(--head);font-weight:600;font-size:.82rem;color:var(--c3);letter-spacing:.02em}
+.say.center{flex-direction:column;align-items:center;text-align:center}
+.say.center .bubble::before{left:50%;top:-13px;margin-left:-10px;border:10px solid transparent;border-bottom:13px solid var(--c);border-top:0}
+.say.center .bubble::after{left:50%;top:-9px;margin-left:-7.5px;border:7.5px solid transparent;border-bottom:10px solid #fff;border-top:0}
+.tipbox{position:relative;background:var(--pink1);border:2.2px dashed #ff96c2;border-radius:18px;padding:10px 14px 11px 76px;min-height:74px;font-size:.93rem}
+.tipbox>.hk{position:absolute;left:8px;top:8px}
+.tipbox .tip-h{font-family:var(--head);font-weight:600;color:var(--pink3);display:flex;align-items:center;gap:5px;margin-bottom:2px}
+
+/* ---------- home ---------- */
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;align-items:center;margin-bottom:22px;
+  background:linear-gradient(135deg,var(--pink2),#fff 62%,var(--lav1));border:3px solid var(--pink);border-radius:30px;padding:24px 28px 20px;box-shadow:5px 5px 0 var(--pink2)}
+.hero .kicker{font-family:var(--head);font-weight:600;font-size:.95rem;color:var(--lav3);text-transform:uppercase;letter-spacing:.06em}
+.hero h1{font-size:clamp(1.8rem,3.6vw,2.6rem);text-shadow:2px 2px 0 #fff,4px 4px 0 var(--pink2)}
+.hero .bubble{margin-top:12px;max-width:560px;font-size:1.02rem}
+.bubble.r::before{left:auto;right:-13px;border-right:0;border-left:13px solid var(--c)}
+.bubble.r::after{left:auto;right:-9px;border-right:0;border-left:10px solid #fff}
+.hero-art{position:relative;align-self:end;margin:-14px -6px -20px 0}
+.hero-art .hk-full{display:block}
+.hero-art .hoshi{position:absolute;top:2px;right:-8px;animation:bob 3.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-7px) rotate(8deg)}}
+@media (max-width:700px){.bubble.r::before{left:50%;right:auto;top:-13px;margin-left:-10px;border:10px solid transparent;border-bottom:13px solid var(--c);border-top:0}
+  .bubble.r::after{left:50%;right:auto;top:-9px;margin-left:-7.5px;border:7.5px solid transparent;border-bottom:10px solid #fff;border-top:0}}
+@media (max-width:700px){.hero{grid-template-columns:1fr;padding:18px 18px 16px}.hero-art{order:-1;justify-self:center;margin:-6px 0 -12px}.hero-art .hk-full{width:150px}}
+.mine-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.mine-head p{margin:0;color:var(--muted)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.filters .inp{width:auto}
+.filters .search{flex:1;min-width:220px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px}
+.gcard{background:#fff;border:2.4px solid var(--c);border-radius:22px;overflow:hidden;text-decoration:none;color:inherit;box-shadow:4px 4px 0 var(--c2);
+  display:flex;flex-direction:column;transition:transform .12s,box-shadow .12s}
+.gcard:hover{transform:translateY(-3px) rotate(-.4deg);box-shadow:6px 7px 0 var(--c2)}
+.gthumb{aspect-ratio:4/3;background:var(--c1);position:relative;border-bottom:2.4px solid var(--c2)}
+.gthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.gbadge{position:absolute;top:8px;left:8px;background:var(--c3);color:#fff;font-family:var(--head);font-weight:600;font-size:.8rem;padding:2px 10px;border-radius:999px;box-shadow:0 0 0 2px #fff}
+.gbody{padding:11px 14px 13px}
+.gtitle{font-family:var(--head);font-weight:600;font-size:1.08rem;line-height:1.22;margin-bottom:4px;color:var(--c3)}
+.gmeta{font-size:.84rem;color:var(--muted)}
+.empty{text-align:center;padding:30px 20px}
+
+/* ---------- the quiz picture ---------- */
+.stage{position:relative;width:100%;overflow:hidden;border-radius:18px;background:var(--lav1);user-select:none;-webkit-user-select:none;touch-action:manipulation;--dot:14px;
+  box-shadow:0 0 0 3px var(--pink2)}
+.stage .bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-user-drag:none}
+.pin{position:absolute;width:var(--dot);height:var(--dot);transform:translate(-50%,-50%);border-radius:50%;background:#fff;border:max(2px,calc(var(--dot)*.17)) solid var(--ink);
+  box-shadow:0 0 0 1.5px rgba(255,255,255,.95),0 1px 3px rgba(0,0,0,.35);cursor:pointer;padding:0;z-index:2;transition:transform .08s}
+.pin:hover{transform:translate(-50%,-50%) scale(1.3);z-index:5;background:var(--pink2)}
+.pin.ok{background:var(--mint);border-color:var(--mint3);cursor:default}
+.pin.late{background:var(--sun);border-color:#8a5600;cursor:default}
+.pin.missed{background:var(--coral);border-color:#8f2236;cursor:default}
+.pin.flash{animation:flash .45s}
+.pin.sel{background:var(--pink);border-color:var(--pink3);z-index:6;transform:translate(-50%,-50%) scale(1.3)}
+.pin.static{cursor:default}
+.pin.static:hover{transform:translate(-50%,-50%);background:#fff}
+.pin-num{position:absolute;transform:translate(calc(var(--dot)*.55),calc(-100% - var(--dot)*.35));background:var(--lav3);color:#fff;font-family:var(--head);font-size:10px;
+  font-weight:600;padding:0 5px;border-radius:7px;pointer-events:none;z-index:3;line-height:15px}
+@keyframes flash{0%,100%{background:#fff}30%,70%{background:var(--coral);transform:translate(-50%,-50%) scale(1.45)}}
+.pintip{position:absolute;z-index:20;background:var(--ink);color:#fff;padding:3px 11px;border-radius:999px;font-family:var(--head);font-size:.88rem;font-weight:500;
+  pointer-events:none;white-space:nowrap;transform:translate(-50%,calc(-100% - 12px))}
+.overlay{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(255,242,247,.6);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:16px}
+.overlay .panel{position:relative;background:#fff;border:3px solid var(--pink);border-radius:26px;box-shadow:5px 5px 0 var(--pink2);padding:14px 26px 20px;text-align:center;max-width:440px;width:100%}
+.overlay .panel>.hk{display:block;margin:-4px auto 0}
+.stagewrap{display:grid}.stagewrap>*{grid-area:1/1}.stagewrap>.stage{align-self:start}
+.overlay.flow{position:relative;inset:auto;border-radius:18px;min-height:100%}
+.bigscore{font-family:var(--head);font-size:3.3rem;font-weight:700;line-height:1;color:var(--pink3);text-shadow:3px 3px 0 var(--pink2)}
+.panel .line{font-family:var(--head);font-weight:600;color:var(--lav3);font-size:1.08rem}
+@media (max-width:600px){.overlay{padding:8px;overflow:auto}.overlay .panel{padding:8px 14px 14px;border-radius:20px}.overlay .panel h2{font-size:1.05rem}
+  .overlay .panel.stack>*+*{margin-top:8px}.overlay .panel>.hk{width:64px;height:64px}.bigscore{font-size:2.4rem}.btn.big{padding:10px 22px;font-size:1.05rem}
+  .stat{min-width:66px;padding:4px 8px}}
+
+/* ---------- play page ---------- */
+.playgrid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
+@media (max-width:900px){.playgrid{grid-template-columns:1fr}}
+.qbar{display:flex;align-items:stretch;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.qsay{flex:1;min-width:250px;display:flex;align-items:center;gap:10px}
+.qsay>.hk{flex:none;margin:-8px -2px -10px -4px}
+.qbox{position:relative;flex:1;min-width:0;background:#fff;border:2.6px solid var(--pink);border-radius:20px;padding:8px 16px;font-family:var(--head);font-weight:600;
+  font-size:1.25rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:54px;color:var(--ink);box-shadow:3px 3px 0 var(--pink2)}
+.qbox::before{content:"";position:absolute;left:-13px;top:50%;margin-top:-10px;border:10px solid transparent;border-right:13px solid var(--pink);border-left:0}
+.qbox::after{content:"";position:absolute;left:-9px;top:50%;margin-top:-7.5px;border:7.5px solid transparent;border-right:10px solid #fff;border-left:0}
+.qbox .lbl{color:var(--muted);font-weight:500;font-size:.95rem}
+.qbox .target{color:var(--pink3)}
+.qbox .q{margin-left:-6px}
+.card h2,.card h3{color:var(--c3)}
+.overlay .panel.stack>*+*{margin-top:9px}
+@media (max-width:700px){
+  .topbar-in{gap:4px 10px;padding:6px 14px}
+  .logo{font-size:1.18rem}.logo .hk{width:40px;height:40px}
+  .userbox{margin-left:auto}
+  .nav{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .nav a{flex:none;padding:5px 12px}
+  .qsay{flex-basis:100%}
+  .stat{flex:1}
+}
+.stat{background:#fff;border:2.2px solid var(--c2);border-radius:16px;padding:5px 12px;text-align:center;min-width:78px}
+.stat small{display:block;color:var(--c3);font-family:var(--head);font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.stat b{font-family:var(--head);font-size:1.15rem;font-weight:600}
+.credit{display:flex;gap:10px;align-items:flex-start;background:var(--sun1);border:2px solid var(--sun2);border-radius:16px;padding:9px 14px;font-size:.93rem}
+.credit svg{flex:none;margin-top:2px;color:var(--sun3)}
+.lb{list-style:none;margin:0;padding:0}
+.lb li{display:grid;grid-template-columns:28px minmax(0,1fr) 74px 60px;gap:8px;align-items:center;padding:7px 6px;border-bottom:1.5px dotted var(--lav2);font-size:.95rem}
+.lb li:last-child{border-bottom:0}
+.lb li.lbhead{font-family:var(--head);font-size:.74rem;font-weight:600;color:var(--lav3);text-transform:uppercase;letter-spacing:.05em;padding-top:0}
+.lb li.lbhead>span:nth-child(n+3){text-align:right}
+.lb li.me{background:var(--pink1);border-radius:12px;box-shadow:inset 0 0 0 2px var(--pink2)}
+.lb .rk{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font-family:var(--head);font-weight:700;font-size:.88rem;color:var(--muted);background:var(--lav1)}
+.lb .rk.r1{background:var(--star);color:#6b4a00;box-shadow:0 0 0 2px #f0a830}.lb .rk.r2{background:#e3e6f0;color:#4a5160;box-shadow:0 0 0 2px #c3c9d6}.lb .rk.r3{background:#f7c7a5;color:#6b3610;box-shadow:0 0 0 2px #e0a06c}
+.lb .nm{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .you{color:var(--pink3);font-family:var(--head);font-size:.75rem;font-weight:600;text-transform:uppercase}
+.lb .acc{font-family:var(--head);font-weight:700;text-align:right;color:var(--lav3)}
+.lb .tm{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lbtitle{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.lbtitle h2{margin:0}
+.mybest{margin-top:10px;background:var(--lav1);color:var(--lav3);border-radius:14px;padding:8px 12px;font-weight:800;font-size:.9rem}
+.lives{color:#ff4f86;letter-spacing:1px;white-space:nowrap}
+.rulebox{background:var(--lav1);color:#5a3fb8;border-radius:14px;padding:8px 12px;font-size:.92rem}
+.placement{font-family:var(--head);font-weight:600;color:var(--muted);font-size:1rem}.placement.good{color:var(--mint3)}
+.tag{display:inline-block;background:var(--lav1);color:var(--lav3);font-family:var(--head);font-weight:600;font-size:.8rem;padding:2px 10px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--lav2)}
+.tag.alt{background:var(--pink1);color:var(--pink3);box-shadow:inset 0 0 0 1.5px var(--pink2)}
+.tag.mint{background:var(--mint1);color:var(--mint3);box-shadow:inset 0 0 0 1.5px var(--mint2)}
+
+/* ---------- editor ---------- */
+.edgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+@media (max-width:900px){.edgrid{grid-template-columns:1fr}}
+.drop{border:3px dashed #ffb3d3;border-radius:22px;padding:28px 20px;text-align:center;background:var(--pink1)}
+.drop.over{border-color:var(--lav);background:var(--lav1)}
+.drop h3{margin:4px 0 2px;font-weight:600}
+.plist{list-style:none;margin:0;padding:0;max-height:360px;overflow:auto}
+.plist li{display:flex;gap:8px;align-items:center;padding:4px;border-radius:12px}
+.plist li.sel{background:var(--pink1)}
+.plist .n{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;font-family:var(--head);font-weight:600;font-size:.82rem;color:#fff;background:var(--lav)}
+.plist li.sel .n{background:var(--pink)}
+.plist .inp{padding:7px 12px;min-height:40px}
+.iconbtn{border:0;background:transparent;cursor:pointer;padding:8px;border-radius:10px;color:var(--muted);line-height:0}
+.iconbtn:hover{background:#fff0f2;color:var(--coral3)}
+.check{display:flex;gap:9px;align-items:center;font-family:var(--head);font-weight:600;font-size:1rem;cursor:pointer;color:var(--c3)}
+.check input{width:20px;height:20px;accent-color:var(--pink3);margin:0;flex:none}
+
+/* ---------- import ---------- */
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;position:relative;padding:3px 0 12px 42px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:30px;height:30px;border-radius:50%;background:var(--c);color:#fff;font-family:var(--head);
+  font-weight:600;display:grid;place-items:center;box-shadow:0 0 0 3px var(--c2)}
+.bookmarklet{display:inline-flex;align-items:center;gap:8px;background:#d9508a;color:#fff;font-family:var(--head);font-weight:600;padding:10px 20px;border-radius:999px;
+  text-decoration:none;cursor:grab;box-shadow:0 3px 0 #a93a6b,0 6px 16px rgba(217,80,138,.3)}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+@media (max-width:900px){.twocol{grid-template-columns:1fr}}
+
+/* ---------- sign in ---------- */
+.authbox{max-width:440px;margin:10px auto}
+.authbox .say{margin-bottom:14px}
+.gbtn{min-height:48px;font-size:1.02rem}
+.ordiv{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.85rem}
+.ordiv::before,.ordiv::after{content:"";flex:1;border-top:2px dotted var(--lav2)}
+.userbox a.who{text-decoration:none}
+.userbox a.who:hover{color:var(--pink3)}
+
+/* ---------- toasts ---------- */
+#toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:100;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{background:#fff;color:var(--pink3);border:2.4px solid var(--pink);padding:9px 20px;border-radius:999px;font-family:var(--head);font-weight:600;
+  box-shadow:3px 3px 0 var(--pink2),0 8px 24px rgba(74,51,85,.15);animation:tin .2s}
+.toast.bad{color:var(--coral3);border-color:var(--coral);box-shadow:3px 3px 0 #ffd6dc}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+</style>
+</head>
+<body>
+<div class="deco" id="deco"></div>
+<header class="topbar"><div class="topbar-in">
+  <a class="logo" href="#/" id="logo"><span id="logoArt"></span><span id="sitename">Hikari's PinQuiz</span></a>
+  <nav class="nav" id="nav"></nav>
+  <div class="userbox" id="userbox"></div>
+</div></header>
+<div class="demo-banner" id="demoBanner" hidden><div><b>Demo mode ☆</b> This site isn't connected to its database yet, so accounts and games are only saved in this browser. Follow the setup guide to put it online for everyone.</div></div>
+<main id="app"></main>
+<footer id="footer"></footer>
+<div id="toasts"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+(function () {
+'use strict';
+
+/* =====================================================================
+   Hikari-chan and friends, drawn as SVG.
+   Her head, hair and all 7 expressions are a direct port of the
+   hikari-chan-kawaii skill's char.py, so she looks the same everywhere.
+   Only her outfit is new: a quiz-host look.
+   ===================================================================== */
+const HK = { SKIN: '#ffe9de', SKIN_SH: '#f7cdbd', LINE: '#5a3a5e', HAIR1: '#f9b3d6', HAIR2: '#d28be6', HAIR_SH: '#c27ad6',
+  JACKET: '#c9b6ff', JACKET_SH: '#9a83ea', SKIRT: '#9ee6d2', SKIRT_SH: '#73cdb6' };
+let hkCount = 0;
+function hkStar(cx, cy, r, fill, stroke, rot) {
+  rot = rot || 0;
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 === 0 ? r : r * 0.48, a = (-90 + rot + i * 36) * Math.PI / 180;
+    pts.push((cx + rr * Math.cos(a)).toFixed(1) + ',' + (cy + rr * Math.sin(a)).toFixed(1));
+  }
+  const s = stroke ? ` stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"` : '';
+  return `<polygon points="${pts.join(' ')}" fill="${fill}"${s}/>`;
+}
+function hkEyeOpen(cx, cy, u, look, sparkle, small) {
+  const [lx, ly] = look || [0, 0];
+  const iry = small ? 9 : 13, irx = small ? 7 : 10.5;
+  let o = `<ellipse cx="${cx}" cy="${cy + 1}" rx="12.5" ry="14.5" fill="#fff"/>` +
+    `<ellipse cx="${cx + lx}" cy="${cy + 3 + ly}" rx="${irx}" ry="${iry}" fill="url(#iris${u})"/>` +
+    `<ellipse cx="${cx + lx}" cy="${cy + 4 + ly}" rx="${small ? 4 : 5}" ry="${small ? 5 : 7}" fill="#3d2470"/>`;
+  if (sparkle) o += hkStar(cx + lx - 3, cy - 2 + ly, 5.5, '#fff') + `<circle cx="${cx + lx + 4}" cy="${cy + 8 + ly}" r="2" fill="#fff"/>`;
+  else o += `<ellipse cx="${cx + lx - 4}" cy="${cy - 3 + ly}" rx="4" ry="4.6" fill="#fff"/><circle cx="${cx + lx + 4}" cy="${cy + 8 + ly}" r="2" fill="#fff"/>`;
+  const side = cx < 100 ? -1 : 1, fx = cx + 14 * side;
+  o += `<path d="M${cx - 14},${cy - 6} Q${cx},${cy - 19} ${cx + 14},${cy - 6}" fill="none" stroke="${HK.LINE}" stroke-width="4" stroke-linecap="round"/>` +
+    `<path d="M${fx},${cy - 6} l${4 * side},-4" stroke="${HK.LINE}" stroke-width="2.6" stroke-linecap="round"/>` +
+    `<path d="M${cx - 8},${cy + 15} Q${cx},${cy + 18} ${cx + 8},${cy + 15}" fill="none" stroke="${HK.LINE}" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>`;
+  return o;
+}
+const hkEyeHappy = (cx, cy) => `<path d="M${cx - 12},${cy + 4} Q${cx},${cy - 11} ${cx + 12},${cy + 4}" fill="none" stroke="${HK.LINE}" stroke-width="4" stroke-linecap="round"/>`;
+function hkEyeWink(cx, cy) {
+  const side = cx < 100 ? -1 : 1;
+  return `<path d="M${cx - 11 * side * -1},${cy - 6} L${cx + 9 * side * -1},${cy + 1} L${cx - 11 * side * -1},${cy + 8}" fill="none" stroke="${HK.LINE}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+const HK_MOUTH = {
+  smile: `<path d="M93,141 Q100,148 107,141" fill="none" stroke="${HK.LINE}" stroke-width="2.4" stroke-linecap="round"/>`,
+  cat: `<path d="M91,140 Q95.5,146 100,141 Q104.5,146 109,140" fill="none" stroke="${HK.LINE}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  open: `<path d="M92,139 Q100,139 108,139 Q107,152 100,152 Q93,152 92,139Z" fill="#c9455f" stroke="${HK.LINE}" stroke-width="2" stroke-linejoin="round"/><path d="M95,148 Q100,145 105,148 Q103,151 100,151 Q97,151 95,148Z" fill="#ff8fa6"/>`,
+  o: `<ellipse cx="100" cy="144" rx="4.5" ry="5.5" fill="#c9455f" stroke="${HK.LINE}" stroke-width="2"/>`,
+  flat: `<path d="M95,143 Q100,141 105,143" fill="none" stroke="${HK.LINE}" stroke-width="2.4" stroke-linecap="round"/>`,
+  tongue: `<path d="M92,140 Q100,148 108,140" fill="none" stroke="${HK.LINE}" stroke-width="2.4" stroke-linecap="round"/><path d="M101,144 Q104,151 108,146 Q106,143 104,143Z" fill="#ff8fa6" stroke="${HK.LINE}" stroke-width="1.6"/>`
+};
+// her new quiz-host top: lavender jacket, white blouse, pink bow tie, star brooch
+function hkOutfitBust() {
+  return `<rect x="91" y="148" width="18" height="26" fill="${HK.SKIN_SH}"/>` +
+    `<path d="M44,200 C46,176 70,166 100,166 C130,166 154,176 156,200 Z" fill="${HK.JACKET}" stroke="${HK.JACKET_SH}" stroke-width="2"/>` +
+    `<path d="M84,167 L100,199 L116,167 Z" fill="#fff"/>` +
+    `<path d="M84,167 L100,199 L116,167" fill="none" stroke="${HK.JACKET_SH}" stroke-width="2.5" stroke-linejoin="round"/>` +
+    `<path d="M100,174 L88,167 L88,181 Z M100,174 L112,167 L112,181 Z" fill="#ff86b6" stroke="#d14b85" stroke-width="1.5" stroke-linejoin="round"/>` +
+    `<circle cx="100" cy="174" r="3.6" fill="#d14b85"/>` + hkStar(132, 187, 7.5, '#ffd166', '#f0a830', 10);
+}
+function hikariHead(expr, u) {
+  const H = `url(#hair${u})`;
+  const defs = `<defs><linearGradient id="hair${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${HK.HAIR1}"/><stop offset="1" stop-color="${HK.HAIR2}"/></linearGradient>` +
+    `<linearGradient id="iris${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b3aa8"/><stop offset=".6" stop-color="#9b6cf0"/><stop offset="1" stop-color="#d7b8ff"/></linearGradient></defs>`;
+  const back = `<path d="M44,98 C36,40 164,40 156,98 L160,168 C152,178 136,176 130,166 L70,166 C64,176 48,178 40,168 Z" fill="${H}"/>` +
+    `<path d="M54,74 C18,80 6,128 18,172 C22,186 38,184 36,170 C30,134 38,106 62,90 Z" fill="${H}" stroke="${HK.HAIR_SH}" stroke-width="1.5"/>` +
+    `<path d="M146,74 C182,80 194,128 182,172 C178,186 162,184 164,170 C170,134 162,106 138,90 Z" fill="${H}" stroke="${HK.HAIR_SH}" stroke-width="1.5"/>` +
+    `<path d="M28,120 C26,140 28,155 32,168" fill="none" stroke="#fff" stroke-width="2.5" opacity=".45" stroke-linecap="round"/>` +
+    `<path d="M172,120 C174,140 172,155 168,168" fill="none" stroke="#fff" stroke-width="2.5" opacity=".45" stroke-linecap="round"/>`;
+  const face = `<path d="M54,100 C54,138 76,164 100,166 C124,164 146,138 146,100 C146,72 126,56 100,56 C74,56 54,72 54,100Z" fill="${HK.SKIN}" stroke="${HK.SKIN_SH}" stroke-width="1.5"/>`;
+  const L = 79, R = 121, Y = 113;
+  let eyes, mouth;
+  switch (expr) {
+    case 'happy': eyes = hkEyeHappy(L, Y + 2) + hkEyeHappy(R, Y + 2); mouth = HK_MOUTH.open; break;
+    case 'wink': eyes = hkEyeOpen(L, Y, u) + hkEyeWink(R, Y); mouth = HK_MOUTH.tongue; break;
+    case 'think': eyes = hkEyeOpen(L, Y, u, [3, -3]) + hkEyeOpen(R, Y, u, [3, -3]); mouth = HK_MOUTH.flat; break;
+    case 'shock': eyes = hkEyeOpen(L, Y, u, null, false, true) + hkEyeOpen(R, Y, u, null, false, true); mouth = HK_MOUTH.o; break;
+    case 'sparkle': eyes = hkEyeOpen(L, Y, u, null, true) + hkEyeOpen(R, Y, u, null, true); mouth = HK_MOUTH.open; break;
+    case 'cat': eyes = hkEyeOpen(L, Y, u) + hkEyeOpen(R, Y, u); mouth = HK_MOUTH.cat; break;
+    default: eyes = hkEyeOpen(L, Y, u) + hkEyeOpen(R, Y, u); mouth = HK_MOUTH.smile;
+  }
+  const blush = `<ellipse cx="70" cy="134" rx="10" ry="5.5" fill="#ff9bb8" opacity=".6"/><ellipse cx="130" cy="134" rx="10" ry="5.5" fill="#ff9bb8" opacity=".6"/>` +
+    `<path d="M65,135 l3,-4 M70,135 l3,-4 M75,135 l3,-4 M125,135 l3,-4 M130,135 l3,-4 M135,135 l3,-4" stroke="#ff6f97" stroke-width="1.3" stroke-linecap="round" opacity=".8"/>` +
+    `<path d="M100,127 l-1.5,3" stroke="#e3a796" stroke-width="1.6" stroke-linecap="round"/>`;
+  const bangs = `<path d="M52,104 C46,58 76,42 100,42 C124,42 154,58 148,104 L144,106 C141,92 137,84 131,80 L127,98 C121,86 115,79 109,77 L104,94 C100,82 95,77 89,76 L83,96 C79,85 73,81 67,81 L61,102 C58,99 55,101 52,104 Z" fill="${H}" stroke="${HK.HAIR_SH}" stroke-width="1.5" stroke-linejoin="round"/>` +
+    `<path d="M54,96 C50,122 52,144 60,160 C62,142 62,122 64,104 Z" fill="${H}" stroke="${HK.HAIR_SH}" stroke-width="1.2"/>` +
+    `<path d="M146,96 C150,122 148,144 140,160 C138,142 138,122 136,104 Z" fill="${H}" stroke="${HK.HAIR_SH}" stroke-width="1.2"/>` +
+    `<path d="M72,58 Q100,46 128,58" fill="none" stroke="#fff" stroke-width="4" opacity=".55" stroke-linecap="round"/>` +
+    `<path d="M98,42 C96,34 102,28 108,30 C103,33 101,37 101,43" fill="${HK.HAIR1}" stroke="${HK.HAIR_SH}" stroke-width="1.5"/>`;
+  const clips = hkStar(56, 80, 9, '#ffd166', '#f0a830', 8) + hkStar(144, 80, 9, '#ffd166', '#f0a830', -8) + hkStar(132, 66, 7, '#8fd8ff', '#59aee0', 12);
+  let extra = '';
+  if (expr === 'think') extra = `<text x="160" y="52" font-family="Fredoka,sans-serif" font-weight="700" font-size="34" fill="#b38cf0">?</text>`;
+  if (expr === 'shock') extra = `<text x="158" y="54" font-family="Fredoka,sans-serif" font-weight="700" font-size="36" fill="#ff6f97">!</text><path d="M150,96 C146,104 146,110 150,112 C154,110 154,104 150,96Z" fill="#9fd8ff" stroke="#5fb3e6" stroke-width="1.2"/>`;
+  if (expr === 'sparkle' || expr === 'happy') extra = hkStar(24, 40, 8, '#ffd166') + hkStar(178, 30, 6, '#ff9bb8') + hkStar(186, 62, 4, '#b38cf0');
+  return { defs, back, face: face + eyes + blush + mouth + bangs + clips + extra };
+}
+function hikariBustSVG(expr, size) {
+  const u = 'hk' + (hkCount++);
+  const p = hikariHead(expr || 'normal', u);
+  return `<svg class="hk" viewBox="0 0 200 200" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${p.defs}${p.back}${hkOutfitBust()}${p.face}</svg>`;
+}
+// full standing Hikari-chan: waving, holding a star pointer for pointing at dots
+function hikariFullSVG(width, expr) {
+  const u = 'hk' + (hkCount++);
+  const p = hikariHead(expr || 'sparkle', u);
+  const body =
+    `<rect x="91" y="148" width="18" height="30" fill="${HK.SKIN_SH}"/>` +
+    // left arm (holding the pointer) behind the body
+    `<path d="M58,196 C40,206 34,226 38,246" fill="none" stroke="${HK.JACKET}" stroke-width="16" stroke-linecap="round"/>` +
+    // pointer wand
+    `<path d="M40,250 L10,196" stroke="#ffb3d3" stroke-width="4.5" stroke-linecap="round"/>` + hkStar(9, 191, 13, '#ffd166', '#f0a830', -12) +
+    `<path d="M-2,178 l-4,-4 M22,178 l4,-5 M9,172 v-5" stroke="#ffd166" stroke-width="2.2" stroke-linecap="round"/>` +
+    // skirt
+    `<path d="M54,244 L146,244 L158,286 L42,286 Z" fill="${HK.SKIRT}" stroke="${HK.SKIRT_SH}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<path d="M71,246 L63,285 M88,246 L85,285 M112,246 L115,285 M129,246 L137,285" stroke="${HK.SKIRT_SH}" stroke-width="1.8" stroke-linecap="round"/>` +
+    // legs, socks, shoes
+    `<rect x="70" y="284" width="15" height="12" fill="${HK.SKIN}"/><rect x="115" y="284" width="15" height="12" fill="${HK.SKIN}"/>` +
+    `<rect x="69" y="292" width="17" height="11" rx="2" fill="#fff" stroke="#e2d8ff" stroke-width="1.5"/><rect x="114" y="292" width="17" height="11" rx="2" fill="#fff" stroke="#e2d8ff" stroke-width="1.5"/>` +
+    `<ellipse cx="77" cy="307" rx="17" ry="8" fill="#ff8fb7" stroke="#e56d98" stroke-width="2"/><ellipse cx="123" cy="307" rx="17" ry="8" fill="#ff8fb7" stroke="#e56d98" stroke-width="2"/>` +
+    // jacket
+    `<path d="M56,196 C58,180 76,172 100,172 C124,172 142,180 144,196 L146,248 L54,248 Z" fill="${HK.JACKET}" stroke="${HK.JACKET_SH}" stroke-width="2"/>` +
+    `<path d="M86,173 L100,204 L114,173 Z" fill="#fff"/><path d="M86,173 L100,204 L114,173" fill="none" stroke="${HK.JACKET_SH}" stroke-width="2.5" stroke-linejoin="round"/>` +
+    `<path d="M100,204 L100,247" stroke="${HK.JACKET_SH}" stroke-width="2"/><circle cx="94" cy="218" r="2.6" fill="#fff"/><circle cx="94" cy="233" r="2.6" fill="#fff"/>` +
+    `<path d="M100,180 L87,172 L87,188 Z M100,180 L113,172 L113,188 Z" fill="#ff86b6" stroke="#d14b85" stroke-width="1.5" stroke-linejoin="round"/><circle cx="100" cy="180" r="4" fill="#d14b85"/>` +
+    hkStar(126, 214, 8, '#ffd166', '#f0a830', 10) +
+    // right arm waving
+    `<path d="M142,196 C160,186 168,168 166,148" fill="none" stroke="${HK.JACKET}" stroke-width="16" stroke-linecap="round"/>` +
+    `<path d="M159,170 C164,164 167,158 167,153" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>` +
+    `<circle cx="166" cy="140" r="11" fill="${HK.SKIN}" stroke="${HK.SKIN_SH}" stroke-width="1.5"/>` +
+    `<path d="M180,128 q6,-4 10,-2 M182,140 q7,0 10,3" stroke="#ff9bb8" stroke-width="2.4" stroke-linecap="round" fill="none"/>` +
+    // left hand over the pointer
+    `<circle cx="40" cy="250" r="8.5" fill="${HK.SKIN}" stroke="${HK.SKIN_SH}" stroke-width="1.5"/>`;
+  return `<svg class="hk-full" viewBox="-16 0 216 320" width="${width}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${p.defs}${p.back}${body}${p.face}</svg>`;
+}
+// Hoshi: a chubby little star sprite
+function hoshiSVG(size, mood) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? 24 : 44, a = (-90 + i * 36) * Math.PI / 180; pts.push((50 + r * Math.cos(a)).toFixed(1) + ',' + (54 + r * Math.sin(a)).toFixed(1)); }
+  const happy = mood === 'happy';
+  const eyes = happy
+    ? `<path d="M37,55 q4,-6 8,0 M55,55 q4,-6 8,0" fill="none" stroke="${HK.LINE}" stroke-width="2.6" stroke-linecap="round"/>`
+    : `<ellipse cx="41" cy="54" rx="3.4" ry="4.4" fill="${HK.LINE}"/><ellipse cx="59" cy="54" rx="3.4" ry="4.4" fill="${HK.LINE}"/><circle cx="42.2" cy="52.3" r="1.3" fill="#fff"/><circle cx="60.2" cy="52.3" r="1.3" fill="#fff"/>`;
+  return `<svg class="buddy" viewBox="0 0 100 100" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +
+    `<polygon points="${pts.join(' ')}" fill="#ffd166" stroke="#ffd166" stroke-width="12" stroke-linejoin="round"/>` +
+    `<polygon points="${pts.join(' ')}" fill="none" stroke="#f0a830" stroke-width="2.5" stroke-linejoin="round" transform="translate(50 54) scale(1.13) translate(-50 -54)"/>` +
+    `<path d="M33,30 q4,-3 8,-1" stroke="#fff" stroke-width="3.5" stroke-linecap="round" fill="none" opacity=".8"/>` + eyes +
+    `<ellipse cx="34" cy="63" rx="5" ry="3" fill="#ff9bb8" opacity=".75"/><ellipse cx="66" cy="63" rx="5" ry="3" fill="#ff9bb8" opacity=".75"/>` +
+    `<path d="M46,63 q4,4 8,0" fill="none" stroke="${HK.LINE}" stroke-width="2.3" stroke-linecap="round"/></svg>`;
+}
+// Mochi: a round marshmallow cat
+function mochiSVG(size, sleeping) {
+  const eyes = sleeping
+    ? `<path d="M44,60 q5,4 10,0 M66,60 q5,4 10,0" fill="none" stroke="${HK.LINE}" stroke-width="2.6" stroke-linecap="round"/>`
+    : `<ellipse cx="49" cy="59" rx="3.6" ry="4.6" fill="${HK.LINE}"/><ellipse cx="71" cy="59" rx="3.6" ry="4.6" fill="${HK.LINE}"/><circle cx="50.3" cy="57.3" r="1.4" fill="#fff"/><circle cx="72.3" cy="57.3" r="1.4" fill="#fff"/>`;
+  const zz = sleeping ? `<text x="96" y="24" font-family="Fredoka,sans-serif" font-weight="700" font-size="15" fill="#a98bff">z</text><text x="106" y="12" font-family="Fredoka,sans-serif" font-weight="700" font-size="11" fill="#c5b3ff">z</text>` : '';
+  return `<svg class="buddy" viewBox="0 0 120 100" width="${size}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +
+    `<path d="M100,78 C116,74 118,58 108,52" fill="none" stroke="#f3d9e4" stroke-width="9" stroke-linecap="round"/>` +
+    `<path d="M26,44 L30,14 L50,32 Z M94,44 L90,14 L70,32 Z" fill="#fffaf5" stroke="#efcfdc" stroke-width="2.5" stroke-linejoin="round"/>` +
+    `<path d="M32,36 L33,22 L43,31 Z M88,36 L87,22 L77,31 Z" fill="#ffc3da"/>` +
+    `<ellipse cx="60" cy="64" rx="46" ry="31" fill="#fffaf5" stroke="#efcfdc" stroke-width="2.5"/>` +
+    `<path d="M24,84 C40,90 80,90 96,84" fill="none" stroke="#b9a3ff" stroke-width="6" stroke-linecap="round"/>` +
+    hkStar(60, 90, 6, '#ffd166', '#f0a830') + eyes +
+    `<ellipse cx="40" cy="68" rx="6" ry="3.3" fill="#ff9bb8" opacity=".7"/><ellipse cx="80" cy="68" rx="6" ry="3.3" fill="#ff9bb8" opacity=".7"/>` +
+    `<path d="M54,66 Q57,70 60,66 Q63,70 66,66" fill="none" stroke="${HK.LINE}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="M14,60 l-10,-2 M14,66 l-10,2 M106,60 l10,-2 M106,66 l10,2" stroke="#e8c3d3" stroke-width="1.6" stroke-linecap="round"/>` + zz + `</svg>`;
+}
+function artEl(svgString, cls) {
+  const t = document.createElement('template'); t.innerHTML = svgString.trim();
+  const el = t.content.firstChild; if (cls) el.classList.add(...cls.split(' ')); return el;
+}
+
+
+/* =====================================================================
+   Settings
+   ===================================================================== */
+const CFG = window.QUIZ_CONFIG || {};
+const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
+const GOOGLE = CFG.GOOGLE_SIGN_IN === true;
+const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
+const CATEGORIES = ['Geography', 'Science', 'Anatomy', 'History', 'Language', 'Math', 'Art & Music', 'Sports', 'Other'];
+const MAX_PINS = 300;
+// How many chances a player gets. The game creator picks one of these.
+const CHANCES = [
+  { v: 'all',     label: 'Unlimited (ends when all found)',   short: 'Unlimited tries',      rule: 'Keep clicking until you find every dot. Wrong clicks lower your score.' },
+  { v: 'lives1',  label: 'Sudden death (1st wrong answer ends it)', short: 'Sudden death',         rule: 'One wrong click and the game is over!', lives: 1 },
+  { v: 'lives3',  label: 'Game ends on the 3rd wrong answer',              short: '3 lives',              rule: 'You have 3 lives. The 3rd wrong click ends the game.', lives: 3 },
+  { v: 'lives5',  label: 'Game ends on the 5th wrong answer',              short: '5 lives',              rule: 'You have 5 lives. The 5th wrong click ends the game.', lives: 5 },
+  { v: 'lives10', label: 'Game ends on the 10th wrong answer',             short: '10 lives',             rule: 'You have 10 lives. The 10th wrong click ends the game.', lives: 10 },
+  { v: 'perdot1', label: '1 try per dot, then the next one', short: '1 try per dot',       rule: 'You get one try for each name. A wrong click moves on to the next one.', perDot: 1 },
+  { v: 'perdot3', label: '3 tries per dot, then the next one',                  short: '3 tries per dot',      rule: 'You get three tries for each name, then the game shows the answer and moves on.', perDot: 3 }
+];
+function chanceInfo(v) { return CHANCES.find(c => c.v === v) || CHANCES[0]; }
+// "Group questions with same text": dots whose names match (ignoring capitals and
+// spaces at the ends) become ONE question. Clicking any of them answers it.
+function normLabel(s) { return String(s || '').trim().toLowerCase(); }
+function buildQuestions(g) {
+  if (!g.group_same) return g.pins.map((p, i) => ({ label: p.label, pins: [i] }));
+  const byName = new Map(), out = [];
+  g.pins.forEach((p, i) => {
+    const k = normLabel(p.label);
+    if (!byName.has(k)) { const q = { label: p.label, pins: [] }; byName.set(k, q); out.push(q); }
+    byName.get(k).pins.push(i);
+  });
+  return out;
+}
+function questionCount(g) { return buildQuestions(g).length; }
+function repeatedNames(pins) {
+  const m = new Map();
+  pins.forEach(p => { const k = normLabel(p.label); if (!k) return; const e = m.get(k) || { label: p.label.trim(), n: 0 }; e.n++; m.set(k, e); });
+  return [...m.values()].filter(e => e.n > 1);
+}
+function chanceSelect(value) {
+  const s = h('select', { class: 'inp' }, CHANCES.map(c => h('option', { value: c.v }, c.label)));
+  s.value = chanceInfo(value).v;
+  return s;
+}
+const app = document.getElementById('app');
+
+/* =====================================================================
+   Small helpers
+   ===================================================================== */
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'value') el.value = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid == null || kid === false) continue;
+    el.append(kid instanceof Node ? kid : String(kid));
+  }
+  return el;
+}
+const svgNS = 'http://www.w3.org/2000/svg';
+function icon(name, size = 18) {
+  const paths = {
+    trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+    star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+    copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+    edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+    play: 'M7 4l13 8-13 8z',
+    dl: 'M12 3v12M7 10l5 5 5-5M4 20h16',
+    info: 'M12 8h.01M11 12h1v5h1M12 3a9 9 0 100 18 9 9 0 000-18z',
+    up: 'M12 21V9M7 14l5-5 5 5M4 4h16'
+  };
+  const s = document.createElementNS(svgNS, 'svg');
+  s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2');
+  s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(svgNS, 'path'); p.setAttribute('d', paths[name] || ''); s.append(p);
+  return s;
+}
+function safeImg(u) { return typeof u === 'string' && /^(https?:|data:image\/|blob:)/i.test(u) ? u : ''; }
+function safeLink(u) { return typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null; }
+function uid() { return (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2)); }
+function fmtTime(ms) { const t = Math.max(0, ms) / 1000; const m = Math.floor(t / 60); const s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
+function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+function clamp01(v) { return Math.min(1, Math.max(0, v)); }
+function round4(v) { return Math.round(v * 10000) / 10000; }
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function siteBase() { return location.origin + location.pathname; }
+function escLike(s) { return s.replace(/[\\%_]/g, m => '\\' + m); }
+const mem = {};
+const store = {
+  get(k, session) { try { return (session ? sessionStorage : localStorage).getItem(k); } catch (e) { return mem[k] ?? null; } },
+  set(k, v, session) { try { (session ? sessionStorage : localStorage).setItem(k, v); } catch (e) { mem[k] = v; } },
+  del(k, session) { try { (session ? sessionStorage : localStorage).removeItem(k); } catch (e) { delete mem[k]; } }
+};
+function toast(msg, bad) {
+  const t = h('div', { class: 'toast' + (bad ? ' bad' : '') }, msg);
+  document.getElementById('toasts').append(t);
+  setTimeout(() => t.remove(), bad ? 5000 : 2800);
+}
+function errText(e) {
+  const m = (e && (e.message || e.error_description || e.error)) || String(e);
+  if (/Invalid login credentials/i.test(m)) return 'That email and password don\'t match an account.';
+  if (/Email not confirmed/i.test(m)) return 'Please confirm your email first (check your inbox).';
+  if (/User already registered/i.test(m)) return 'There is already an account with that email. Try logging in.';
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'Could not reach the server. Check your internet connection.';
+  if (/rate limit/i.test(m)) return 'Too many attempts right now. Please wait a few minutes and try again.';
+  if (/duplicate key|profiles_username_lower|already taken/i.test(m)) return 'That name is already taken. Please pick another.';
+  if (/profiles_username_format/i.test(m)) return 'Names can only use letters, numbers, - and _ (3 to 24 characters).';
+  return m;
+}
+function normGame(r) {
+  if (!r) return null;
+  let pins = r.pins;
+  if (typeof pins === 'string') { try { pins = JSON.parse(pins); } catch (e) { pins = []; } }
+  return {
+    id: r.id, owner_id: r.owner_id,
+    owner_name: r.owner_name || (r.profiles && r.profiles.username) || 'unknown',
+    title: r.title || 'Untitled', description: r.description || '', category: r.category || 'Other',
+    image_url: r.image_url || '', image_path: r.image_path || null,
+    img_w: r.img_w || 700, img_h: r.img_h || 550,
+    pins: Array.isArray(pins) ? pins : [], is_public: r.is_public !== false, plays: r.plays || 0,
+    chances: chanceInfo(r.chances).v, group_same: !!r.group_same,
+    credit_name: r.credit_name || null, credit_url: r.credit_url || null,
+    source_url: r.source_url || null, source_site: r.source_site || null,
+    credit_locked: !!r.credit_locked, created_at: r.created_at, updated_at: r.updated_at
+  };
+}
+function gameFields(g, includeLock) {
+  const o = {
+    title: g.title.trim().slice(0, 120), description: (g.description || '').trim().slice(0, 1000),
+    category: g.category, image_url: g.image_url, image_path: g.image_path || null,
+    img_w: Math.round(g.img_w) || 700, img_h: Math.round(g.img_h) || 550,
+    pins: g.pins.map(p => ({ label: String(p.label).trim().slice(0, 200), x: round4(p.x), y: round4(p.y) })),
+    is_public: !!g.is_public, chances: chanceInfo(g.chances).v, group_same: !!g.group_same,
+    credit_name: g.credit_name || null, credit_url: g.credit_url || null,
+    source_url: g.source_url || null, source_site: g.source_site || null
+  };
+  if (includeLock) o.credit_locked = !!g.credit_locked;
+  return o;
+}
+async function dataUrlToBlob(u) { const r = await fetch(u); return r.blob(); }
+function blobToDataUrl(b) { return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); }); }
+function loadImage(src) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.referrerPolicy = 'no-referrer';
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error('That picture could not be loaded.'));
+    im.src = src;
+  });
+}
+// Shrink big pictures so they load fast and fit in free storage
+async function prepareImage(file) {
+  if (!file || !/^image\//.test(file.type)) throw new Error('Please choose a picture file (PNG, JPG, WEBP or GIF).');
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await loadImage(url);
+    const MAX = 1400;
+    const scale = Math.min(1, MAX / Math.max(im.naturalWidth, im.naturalHeight));
+    const w = Math.max(1, Math.round(im.naturalWidth * scale)), hh = Math.max(1, Math.round(im.naturalHeight * scale));
+    const c = document.createElement('canvas'); c.width = w; c.height = hh;
+    c.getContext('2d').drawImage(im, 0, 0, w, hh);
+    let blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.88));
+    if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('Could not process that picture.');
+    if (blob.size > 5 * 1024 * 1024) throw new Error('That picture is too large even after shrinking. Try a smaller one.');
+    return { blob, w, h: hh };
+  } finally { URL.revokeObjectURL(url); }
+}
+function downloadJSON(name, obj) {
+  const b = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(b), download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function gameFile(g) {
+  return Object.assign({ pinquiz: 1, exported_at: new Date().toISOString() }, gameFields(g, true), { image_path: undefined });
+}
+function fileName(s) { return (s || 'game').replace(/[^A-Za-z0-9 _.-]+/g, '').trim().replace(/\s+/g, ' ').slice(0, 60) || 'game'; }
+
+/* =====================================================================
+   Backend 1: Supabase (the real, online database)
+   ===================================================================== */
+function makeSupabaseBackend() {
+  const sb = window.supabase.createClient(CFG.SUPABASE_URL.trim(), CFG.SUPABASE_KEY.trim());
+  let user = null, profile = null;
+  async function loadProfile() {
+    if (!user) { profile = null; return; }
+    const { data } = await sb.from('profiles').select('id,username').eq('id', user.id).maybeSingle();
+    profile = data;
+  }
+  function need() { if (!user) throw new Error('Please log in first.'); }
+  return {
+    async init(onChange) {
+      sb.auth.onAuthStateChange((event, session) => {
+        setTimeout(async () => {
+          const changed = (session && session.user && session.user.id) !== (user && user.id);
+          user = session ? session.user : null;
+          if (changed || !profile) { try { await loadProfile(); } catch (e) {} }
+          onChange(event);
+        }, 0);
+      });
+      const { data } = await sb.auth.getSession();
+      user = data.session ? data.session.user : null;
+      await loadProfile();
+    },
+    me() {
+      if (!user) return null;
+      const provider = (user.app_metadata && user.app_metadata.provider) || 'email';
+      const fresh = user.created_at && Date.now() - Date.parse(user.created_at) < 3 * 60 * 1000;
+      return { id: user.id, email: user.email, provider, newGoogle: provider === 'google' && !!fresh,
+        username: (profile && profile.username) || (user.user_metadata && user.user_metadata.username) || 'player' };
+    },
+    async signInWithGoogle() {
+      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: siteBase() } });
+      if (error) throw error;   // on success the browser goes to Google, then comes back here
+    },
+    async rename(name) {
+      need();
+      if (name.toLowerCase() !== ((profile && profile.username) || '').toLowerCase() && await this.usernameTaken(name)) throw new Error('That name is already taken. Please pick another.');
+      const { error } = await sb.from('profiles').update({ username: name }).eq('id', user.id);
+      if (error) throw error;
+      await loadProfile();
+    },
+    async deleteAccount() {
+      need();
+      const mine = await this.myGames();
+      const paths = mine.map(g => g.image_path).filter(Boolean);
+      if (paths.length) await sb.storage.from('game-images').remove(paths).catch(() => {});
+      const { error } = await sb.rpc('delete_my_account');
+      if (error) throw error;
+      await sb.auth.signOut().catch(() => {}); user = null; profile = null;
+    },
+    async usernameTaken(name) {
+      const { data, error } = await sb.from('profiles').select('id').ilike('username', escLike(name)).limit(1);
+      if (error) throw error; return data.length > 0;
+    },
+    async signUp(username, email, password) {
+      if (await this.usernameTaken(username)) throw new Error('That username is already taken. Please pick another.');
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { username }, emailRedirectTo: siteBase() } });
+      if (error) throw error;
+      if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error('There is already an account with that email. Try logging in.');
+      if (data.session) { user = data.session.user; await loadProfile(); }
+      return { needsConfirm: !data.session };
+    },
+    async signIn(email, password) {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error; user = data.user; await loadProfile();
+    },
+    async signOut() { await sb.auth.signOut(); user = null; profile = null; },
+    async resetPassword(email) { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: siteBase() }); if (error) throw error; },
+    async updatePassword(pw) { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw error; },
+    async listGames({ q, sort, category, offset = 0, limit = 24 }) {
+      let qy = sb.from('games').select('id,title,category,image_url,img_w,img_h,pins,plays,chances,created_at,credit_name,source_site,owner_id,profiles(username)').eq('is_public', true);
+      if (q) qy = qy.ilike('title', '%' + escLike(q) + '%');
+      if (category) qy = qy.eq('category', category);
+      qy = sort === 'new' ? qy.order('created_at', { ascending: false }) : qy.order('plays', { ascending: false }).order('created_at', { ascending: false });
+      const { data, error } = await qy.range(offset, offset + limit - 1);
+      if (error) throw error; return data.map(normGame);
+    },
+    async getGame(id) {
+      if (!/^[0-9a-f-]{36}$/i.test(id || '')) return null;
+      const { data, error } = await sb.rpc('get_game', { gid: id });
+      if (error) throw error; return normGame(data);
+    },
+    async myGames() {
+      need();
+      const { data, error } = await sb.from('games').select('*').eq('owner_id', user.id).order('updated_at', { ascending: false });
+      if (error) throw error; return data.map(r => normGame(Object.assign(r, { owner_name: this.me().username })));
+    },
+    async saveGame(g) {
+      need();
+      if (g.id) {
+        const { data, error } = await sb.from('games').update(gameFields(g, false)).eq('id', g.id).select().single();
+        if (error) throw error; return normGame(data);
+      }
+      const { data, error } = await sb.from('games').insert(gameFields(g, true)).select().single();
+      if (error) throw error; return normGame(data);
+    },
+    async deleteGame(g) {
+      need();
+      const { error } = await sb.from('games').delete().eq('id', g.id);
+      if (error) throw error;
+      if (g.image_path) await this.removeImage(g.image_path).catch(() => {});
+    },
+    async uploadImage(blob) {
+      need();
+      const ext = ({ 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif' })[blob.type];
+      if (!ext) throw new Error('Unsupported picture type.');
+      const path = user.id + '/' + uid() + '.' + ext;
+      const { error } = await sb.storage.from('game-images').upload(path, blob, { contentType: blob.type, upsert: false, cacheControl: '31536000' });
+      if (error) throw error;
+      return { url: sb.storage.from('game-images').getPublicUrl(path).data.publicUrl, path };
+    },
+    async removeImage(path) { if (path) await sb.storage.from('game-images').remove([path]); },
+    async addScore(gameId, score, timeMs, mistakes) {
+      if (!user) return;
+      const { error } = await sb.from('scores').insert({ game_id: gameId, score, time_ms: Math.round(timeMs), mistakes: mistakes || 0 });
+      if (error) throw error;
+    },
+    async leaderboard(gameId) {
+      const { data, error } = await sb.rpc('leaderboard', { gid: gameId });
+      if (error) throw error;
+      return data.map(r => ({ rank: r.rank, name: r.username, score: r.score, time_ms: r.time_ms, mistakes: r.mistakes, me: !!r.is_me }));
+    },
+    async myRank(gameId) {
+      if (!user) return null;
+      const { data, error } = await sb.rpc('my_rank', { gid: gameId });
+      if (error) throw error;
+      return data && data[0] ? { rank: data[0].rank, score: data[0].score, time_ms: data[0].time_ms, mistakes: data[0].mistakes, players: data[0].players } : null;
+    },
+    async bumpPlays(id) { await sb.rpc('increment_plays', { gid: id }); }
+  };
+}
+
+/* =====================================================================
+   Backend 2: Demo mode (saves in this browser only)
+   ===================================================================== */
+function makeDemoBackend() {
+  const KEY = 'pinquiz-demo-v3';
+  let db = null;
+  try { db = JSON.parse(store.get(KEY) || 'null'); } catch (e) { db = null; }
+  if (!db || !Array.isArray(db.games)) db = seedDemo();
+  let warned = false;
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { if (!warned) { warned = true; toast('Demo storage is full — changes may not be kept after reloading.', true); } } }
+  const ownerName = id => (db.users.find(u => u.id === id) || { username: 'unknown' }).username;
+  const full = g => normGame(Object.assign({}, g, { owner_name: ownerName(g.owner_id) }));
+  function need() { if (!db.me) throw new Error('Please log in first.'); }
+  // best run per player, most accurate first, then fastest (same rules as the online database)
+  function demoBoard(gameId) {
+    const g = db.games.find(x => x.id === gameId); if (!g) return [];
+    const mode = chanceInfo(g.chances).v;
+    const order = (a, b) => b.score - a.score || a.time_ms - b.time_ms || (a.at || 0) - (b.at || 0);
+    const rows = db.scores.filter(s => s.game_id === gameId && (s.chances || 'all') === mode).sort(order);
+    const seen = new Set(), best = [];
+    for (const r of rows) { if (seen.has(r.user_id)) continue; seen.add(r.user_id); best.push(r); }
+    return best.map((r, i) => ({ rank: i + 1, user_id: r.user_id, name: ownerName(r.user_id), score: r.score, time_ms: r.time_ms, mistakes: r.mistakes || 0, me: r.user_id === db.me }));
+  }
+  let onChange = () => {};
+  return {
+    async init(cb) { onChange = cb; },
+    me() { const u = db.users.find(x => x.id === db.me); return u ? { id: u.id, email: u.email, username: u.username, provider: 'email' } : null; },
+    async signInWithGoogle() { throw new Error('Google sign-in works once the site is connected to Supabase and Google (see the setup guide).'); },
+    async rename(name) {
+      need();
+      const u = db.users.find(x => x.id === db.me);
+      if (name.toLowerCase() !== u.username.toLowerCase() && await this.usernameTaken(name)) throw new Error('That name is already taken. Please pick another.');
+      u.username = name; save(); onChange('USER_UPDATED');
+    },
+    async deleteAccount() {
+      need();
+      const id = db.me;
+      db.games = db.games.filter(g => g.owner_id !== id); db.scores = db.scores.filter(x => x.user_id !== id);
+      db.users = db.users.filter(x => x.id !== id); db.me = null; save(); onChange('SIGNED_OUT');
+    },
+    async usernameTaken(n) { return db.users.some(u => u.username.toLowerCase() === n.toLowerCase()); },
+    async signUp(username, email) {
+      if (await this.usernameTaken(username)) throw new Error('That username is already taken. Please pick another.');
+      if (db.users.some(u => u.email.toLowerCase() === email.toLowerCase())) throw new Error('There is already an account with that email. Try logging in.');
+      const u = { id: uid(), username, email }; db.users.push(u); db.me = u.id; save(); onChange('SIGNED_IN');
+      return { needsConfirm: false };
+    },
+    async signIn(email) {
+      const u = db.users.find(x => x.email.toLowerCase() === email.toLowerCase());
+      if (!u) throw new Error('No demo account uses that email. (In demo mode, sign up first — any password works.)');
+      db.me = u.id; save(); onChange('SIGNED_IN');
+    },
+    async signOut() { db.me = null; save(); onChange('SIGNED_OUT'); },
+    async resetPassword() { throw new Error('Password emails only work once the site is connected to Supabase.'); },
+    async updatePassword() { throw new Error('Not available in demo mode.'); },
+    async listGames({ q, sort, category, offset = 0, limit = 24 }) {
+      let list = db.games.filter(g => g.is_public);
+      if (q) list = list.filter(g => g.title.toLowerCase().includes(q.toLowerCase()));
+      if (category) list = list.filter(g => g.category === category);
+      list.sort(sort === 'new' ? (a, b) => (b.created_at > a.created_at ? 1 : -1) : (a, b) => b.plays - a.plays || (b.created_at > a.created_at ? 1 : -1));
+      return list.slice(offset, offset + limit).map(full);
+    },
+    async getGame(id) { const g = db.games.find(x => x.id === id); return g ? full(g) : null; },
+    async myGames() { need(); return db.games.filter(g => g.owner_id === db.me).sort((a, b) => (b.updated_at > a.updated_at ? 1 : -1)).map(full); },
+    async saveGame(g) {
+      need();
+      const now = new Date().toISOString();
+      if (g.id) {
+        const cur = db.games.find(x => x.id === g.id);
+        if (!cur || cur.owner_id !== db.me) throw new Error('You can only change your own games.');
+        const f = gameFields(g, false);
+        if (cur.credit_locked) { delete f.credit_name; delete f.credit_url; delete f.source_url; delete f.source_site; }
+        Object.assign(cur, f, { updated_at: now }); save(); return full(cur);
+      }
+      const row = Object.assign({ id: uid(), owner_id: db.me, plays: 0, created_at: now, updated_at: now }, gameFields(g, true));
+      db.games.push(row); save(); return full(row);
+    },
+    async deleteGame(g) { need(); db.games = db.games.filter(x => !(x.id === g.id && x.owner_id === db.me)); db.scores = db.scores.filter(s => s.game_id !== g.id); save(); },
+    async uploadImage(blob) { need(); return { url: await blobToDataUrl(blob), path: null }; },
+    async removeImage() {},
+    async addScore(gameId, score, time_ms, mistakes) {
+      if (!db.me) return;
+      const g = db.games.find(x => x.id === gameId); if (!g) throw new Error('Game not found');
+      db.scores.push({ game_id: gameId, user_id: db.me, score, time_ms: Math.round(time_ms), mistakes: mistakes || 0, chances: chanceInfo(g.chances).v, at: Date.now() }); save();
+    },
+    async leaderboard(gameId) { return demoBoard(gameId).slice(0, 10); },
+    async myRank(gameId) {
+      if (!db.me) return null;
+      const all = demoBoard(gameId), mine = all.find(r => r.user_id === db.me);
+      return mine ? { rank: mine.rank, score: mine.score, time_ms: mine.time_ms, mistakes: mine.mistakes, players: all.length } : null;
+    },
+    async bumpPlays(id) { const g = db.games.find(x => x.id === id); if (g) { g.plays++; save(); } }
+  };
+}
+
+function seedDemo() {
+  const team = { id: 'demo-team', username: 'PinQuizTeam', email: 'team@example.com' };
+  // --- Solar system picture (drawn here, no copyright issues) ---
+  const stars = Array.from({ length: 70 }, (_, i) => {
+    const x = (i * 137.5) % 1000, y = (i * 71.3 + (i % 7) * 33) % 500, r = (i % 5 === 0) ? 1.6 : 0.9;
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#fff" opacity="${0.35 + (i % 4) * 0.15}"/>`;
+  }).join('');
+  const planets = [
+    ['Mercury', 225, 9, '#b9b3aa'], ['Venus', 285, 15, '#e9c46a'], ['Earth', 355, 16, '#3a86ff'],
+    ['Mars', 420, 12, '#e76f51'], ['Jupiter', 530, 50, '#d4a373'], ['Saturn', 685, 40, '#e9d8a6'],
+    ['Uranus', 805, 26, '#8ee3ef'], ['Neptune', 905, 25, '#4361ee']
+  ];
+  const planetSvg = planets.map(([n, x, r, c]) => {
+    let extra = '';
+    if (n === 'Jupiter') extra = `<rect x="${x - r}" y="232" width="${2 * r}" height="8" fill="#b07d4f" opacity=".7" clip-path="url(#jc)"/><rect x="${x - r}" y="258" width="${2 * r}" height="10" fill="#b07d4f" opacity=".6" clip-path="url(#jc)"/><ellipse cx="${x + 15}" cy="265" rx="9" ry="5" fill="#c1553b"/>`;
+    if (n === 'Saturn') extra = `<ellipse cx="${x}" cy="250" rx="78" ry="17" fill="none" stroke="#cdb77f" stroke-width="7" transform="rotate(-14 ${x} 250)"/>`;
+    if (n === 'Earth') extra = `<path d="M${x - 9} ${245} q6 -9 12 -2 q4 6 -3 9 q-7 2 -9 -7z" fill="#2a9d55"/>`;
+    return `<circle cx="${x}" cy="250" r="${r}" fill="${c}"/>${extra}`;
+  }).join('');
+  const solar = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500"><defs><radialGradient id="sg" cx="0" cy=".5" r=".9"><stop offset="0" stop-color="#fff3b0"/><stop offset=".45" stop-color="#ffb703"/><stop offset="1" stop-color="#fb8500"/></radialGradient><clipPath id="jc"><circle cx="530" cy="250" r="50"/></clipPath></defs><rect width="1000" height="500" fill="#0b1033"/>${stars}<circle cx="-70" cy="250" r="210" fill="url(#sg)"/><circle cx="-70" cy="250" r="235" fill="#ffb703" opacity=".12"/>${planetSvg}</svg>`;
+  const solarPins = [{ label: 'Sun', x: 0.07, y: 0.5 }].concat(planets.map(([n, x]) => ({ label: n, x: x / 1000, y: 0.5 })));
+
+  // --- Rainbow picture ---
+  const colors = [['Red', '#e63946'], ['Orange', '#f4a261'], ['Yellow', '#ffd60a'], ['Green', '#2a9d55'], ['Blue', '#3a86ff'], ['Indigo', '#4b3fa8'], ['Violet', '#9d4edd']];
+  const cx = 500, cy = 560, sw = 40;
+  const arcs = colors.map(([, c], i) => { const r = 420 - i * sw; return `<path d="M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="${c}" stroke-width="${sw + 1}"/>`; }).join('');
+  const cloud = (x, y) => `<g fill="#fff"><circle cx="${x}" cy="${y}" r="45"/><circle cx="${x + 50}" cy="${y - 20}" r="55"/><circle cx="${x + 105}" cy="${y}" r="45"/><rect x="${x}" y="${y}" width="105" height="45"/></g>`;
+  const rainbow = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bde0fe"/><stop offset="1" stop-color="#e8f4ff"/></linearGradient></defs><rect width="1000" height="600" fill="url(#sky)"/>${arcs}<rect y="540" width="1000" height="60" fill="#8ac926"/>${cloud(20, 520)}${cloud(860, 520)}</svg>`;
+  const rainbowPins = colors.map(([n], i) => {
+    const r = 420 - i * sw, a = (155 - i * 21) * Math.PI / 180;
+    return { label: n, x: round4((cx + r * Math.cos(a)) / 1000), y: round4((cy - r * Math.sin(a)) / 600) };
+  });
+  // --- Shapes picture (example of "Group Questions With Same Text") ---
+  const shapeList = [
+    ['Circle', 160, 170], ['Circle', 610, 430], ['Circle', 880, 150],
+    ['Triangle', 400, 150], ['Triangle', 170, 450],
+    ['Square', 830, 440], ['Star', 420, 430]
+  ];
+  const shapeSvg = shapeList.map(([n, x, y]) => {
+    if (n === 'Circle') return `<circle cx="${x}" cy="${y}" r="78" fill="#3a86ff"/>`;
+    if (n === 'Triangle') return `<path d="M${x} ${y - 85} L${x + 92} ${y + 70} L${x - 92} ${y + 70}Z" fill="#ffb703"/>`;
+    if (n === 'Square') return `<rect x="${x - 72}" y="${y - 72}" width="144" height="144" rx="10" fill="#2a9d55"/>`;
+    const pts = Array.from({ length: 10 }, (_, k) => { const r = k % 2 ? 38 : 88, a = -Math.PI / 2 + k * Math.PI / 5; return (x + r * Math.cos(a)).toFixed(1) + ',' + (y + r * Math.sin(a)).toFixed(1); }).join(' ');
+    return `<polygon points="${pts}" fill="#e63946"/>`;
+  }).join('');
+  const shapes = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600"><rect width="1000" height="600" fill="#fdf6e9"/>${shapeSvg}</svg>`;
+  const shapePins = shapeList.map(([n, x, y]) => ({ label: n, x: round4(x / 1000), y: round4((n === 'Triangle' ? y + 15 : y) / 600) }));
+  const enc = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+  const t0 = Date.now();
+  return {
+    me: null,
+    users: [team, { id: 'demo-ava', username: 'AvaMaps', email: 'ava@example.com' }, { id: 'demo-leo', username: 'Leo_K', email: 'leo@example.com' }, { id: 'demo-mia', username: 'MiaQuiz', email: 'mia@example.com' }],
+    // sample leaderboard entries so the demo isn't empty
+    scores: [
+      { game_id: 'demo-solar', user_id: 'demo-ava', score: 100, time_ms: 9420, mistakes: 0, chances: 'all', at: 1 },
+      { game_id: 'demo-solar', user_id: 'demo-leo', score: 100, time_ms: 11870, mistakes: 0, chances: 'all', at: 2 },
+      { game_id: 'demo-solar', user_id: 'demo-mia', score: 89, time_ms: 8150, mistakes: 1, chances: 'all', at: 3 },
+      { game_id: 'demo-rainbow', user_id: 'demo-leo', score: 86, time_ms: 7300, mistakes: 1, chances: 'lives3', at: 4 }
+    ],
+    games: [
+      { id: 'demo-solar', owner_id: team.id, title: 'The Solar System', description: 'Find the Sun and all eight planets.', category: 'Science', image_url: enc(solar), image_path: null, img_w: 1000, img_h: 500, pins: solarPins, is_public: true, plays: 12, chances: 'all', credit_locked: false, created_at: new Date(t0 - 86400000).toISOString(), updated_at: new Date(t0 - 86400000).toISOString() },
+      { id: 'demo-shapes', owner_id: team.id, title: 'Find the Shapes', description: 'Some shapes appear more than once. Click any one of them!', category: 'Math', image_url: enc(shapes), image_path: null, img_w: 1000, img_h: 600, pins: shapePins, is_public: true, plays: 3, chances: 'lives3', group_same: true, credit_locked: false, created_at: new Date(t0 - 3600000).toISOString(), updated_at: new Date(t0 - 3600000).toISOString() },
+      { id: 'demo-rainbow', owner_id: team.id, title: 'Colors of the Rainbow', description: 'Click each color band of the rainbow.', category: 'Science', image_url: enc(rainbow), image_path: null, img_w: 1000, img_h: 600, pins: rainbowPins, is_public: true, plays: 5, chances: 'lives3', credit_locked: false, created_at: new Date(t0).toISOString(), updated_at: new Date(t0).toISOString() }
+    ]
+  };
+}
+
+/* =====================================================================
+   App state, header and router
+   ===================================================================== */
+let api = null;
+let cleanups = [];
+function onCleanup(fn) { cleanups.push(fn); }
+function runCleanups() { const c = cleanups; cleanups = []; c.forEach(fn => { try { fn(); } catch (e) {} }); }
+
+function renderHeader(active) {
+  document.getElementById('sitename').textContent = SITE_NAME;
+  const me = api && api.me();
+  const links = [['', 'Browse'], ['create', 'Create'], ['import', 'Import'], ['mine', 'My games']];
+  const nav = document.getElementById('nav');
+  nav.replaceChildren(...links.map(([p, t]) => h('a', { href: '#/' + p, class: active === p ? 'on' : null }, t)));
+  const ub = document.getElementById('userbox');
+  if (me) {
+    ub.replaceChildren(
+      h('a', { class: 'who', href: '#/account', title: 'My account' }, h('span', { class: 'avatar' }, me.username.slice(0, 1).toUpperCase()), me.username),
+      h('button', { class: 'btn sm light', onclick: async () => { await api.signOut(); toast('Logged out'); renderHeader(currentView); render(); } }, 'Log out'));
+  } else {
+    ub.replaceChildren(h('a', { class: 'btn sm light', href: '#/login' }, 'Log in'), h('a', { class: 'btn sm accent', href: '#/signup' }, 'Sign up'));
+  }
+}
+let currentView = '';
+function parseHash() {
+  let s = location.hash.replace(/^#/, '');
+  if (!s.startsWith('/')) s = '/';
+  const qi = s.indexOf('?');
+  const path = qi >= 0 ? s.slice(0, qi) : s, query = qi >= 0 ? s.slice(qi + 1) : '';
+  return { parts: path.split('/').filter(Boolean).map(decodeURIComponent), params: new URLSearchParams(query) };
+}
+function go(path) { location.hash = '#' + path; }
+let renderGen = 0;   // each page change gets a new number, so a slow, outdated page can't cover the new one
+async function render() {
+  const myGen = ++renderGen;
+  runCleanups();
+  const { parts, params } = parseHash();
+  const v = parts[0] || '';
+  currentView = v;
+  renderHeader(v);
+  document.title = SITE_NAME;
+  app.replaceChildren();
+  window.scrollTo(0, 0);
+  try {
+    switch (v) {
+      case '': await viewHome(); break;
+      case 'play': await viewPlay(parts[1]); break;
+      case 'create': await viewEditor(null); break;
+      case 'edit': await viewEditor(parts[1]); break;
+      case 'mine': await viewMine(); break;
+      case 'import': await viewImport(params); break;
+      case 'login': viewLogin(params); break;
+      case 'signup': viewSignup(params); break;
+      case 'forgot': viewForgot(); break;
+      case 'reset': viewReset(); break;
+      case 'account': viewAccount(params); break;
+      case 'privacy': viewPrivacy(); break;
+      default: await viewHome();
+    }
+  } catch (e) {
+    console.error(e);
+    if (myGen !== renderGen) return;
+    app.replaceChildren(h('div', { class: 'card stack' }, say('shock', 70, [h('b', null, 'Oh no, something went wrong! (>_<)'), h('div', { class: 'small' }, errText(e))]), h('a', { class: 'btn', href: '#/' }, 'Back to games')));
+  }
+}
+function needLogin(next, msg) {
+  app.replaceChildren(h('div', { class: 'card authbox stack' },
+    say('wink', 64, [h('b', null, 'Please log in first~'), h('div', null, msg || 'You need an account to do that. It\'s free! ♡')], { center: true, name: false }),
+    h('div', { class: 'row' },
+      h('a', { class: 'btn', href: '#/login?next=' + encodeURIComponent(next) }, 'Log in'),
+      h('a', { class: 'btn accent', href: '#/signup?next=' + encodeURIComponent(next) }, 'Create an account'))));
+}
+function pageTitle(text, sub, expr) {
+  if (expr && sub) return h('div', { style: { marginBottom: '18px' } }, h('h1', null, text), h('div', { style: { maxWidth: '680px', marginTop: '10px' } }, say(expr, 58, sub, { name: false })));
+  return h('div', { style: { marginBottom: '18px' } }, h('h1', null, text), sub ? h('p', { class: 'muted', style: { margin: 0 } }, sub) : null);
+}
+// ---- Hikari-chan helpers ----
+function hk(expr, size) { return artEl(hikariBustSVG(expr, size)); }
+function starIcon(size) { return artEl(`<svg viewBox="0 0 24 24" width="${size || 16}" height="${size || 16}" aria-hidden="true">${hkStar(12, 12, 10.5, '#ffd166', '#f0a830')}</svg>`); }
+// Hikari's speech bubble: say('happy', 64, 'text', { center: true })
+function say(expr, size, content, opts) {
+  opts = opts || {};
+  return h('div', { class: 'say' + (opts.center ? ' center' : '') + (opts.theme ? ' ' + opts.theme : '') }, hk(expr, size),
+    h('div', { class: 'bubble' }, opts.name === false ? null : h('div', { class: 'who-says' }, 'Hikari-chan says…'), content));
+}
+function tipBox(content) { return h('div', { class: 'tipbox' }, hk('wink', 56), h('div', { class: 'tip-h' }, starIcon(15), 'Hikari\'s Secret Tip'), h('div', null, content)); }
+function themeFor(i) { return 'u' + ((i % 5) + 1); }
+
+/* =====================================================================
+   The picture with dots (used by play, editor and import preview)
+   ===================================================================== */
+function buildStage(g) {
+  const stage = h('div', { class: 'stage', style: { aspectRatio: g.img_w + ' / ' + g.img_h } });
+  const img = h('img', { class: 'bgimg', src: safeImg(g.image_url), alt: '', referrerpolicy: 'no-referrer', draggable: 'false' });
+  img.addEventListener('error', () => { if (!stage.querySelector('.imgerr')) stage.append(h('div', { class: 'overlay imgerr' }, h('div', { class: 'panel' }, h('b', null, 'The picture for this game could not be loaded.')))); });
+  stage.append(img);
+  const tip = h('div', { class: 'pintip', hidden: true });
+  stage.append(tip);
+  const ro = new ResizeObserver(() => {
+    const w = stage.clientWidth || 700;
+    stage.style.setProperty('--dot', Math.max(11, Math.min(20, w * 0.02)).toFixed(1) + 'px');
+  });
+  ro.observe(stage);
+  onCleanup(() => ro.disconnect());
+  return {
+    el: stage,
+    showTip(p, text) { tip.textContent = text; tip.style.left = (p.x * 100) + '%'; tip.style.top = (p.y * 100) + '%'; tip.hidden = false; },
+    hideTip() { tip.hidden = true; },
+    makePin(p, cls) {
+      const b = h('button', { class: 'pin ' + (cls || ''), type: 'button', style: { left: (p.x * 100) + '%', top: (p.y * 100) + '%' }, 'aria-label': 'dot' });
+      stage.append(b); return b;
+    }
+  };
+}
+function creditBox(g) {
+  if (!g.credit_name && !g.source_url) return null;
+  const nameLink = safeLink(g.credit_url);
+  const src = safeLink(g.source_url);
+  return h('div', { class: 'credit' }, icon('star', 18),
+    h('div', null,
+      'Originally created by ',
+      nameLink ? h('a', { href: nameLink, target: '_blank', rel: 'noopener noreferrer' }, g.credit_name || 'its creator') : h('b', null, g.credit_name || 'its creator'),
+      g.source_site ? ' on ' + g.source_site : '',
+      src ? [' · ', h('a', { href: src, target: '_blank', rel: 'noopener noreferrer' }, 'See the original game')] : null));
+}
+
+/* =====================================================================
+   VIEW: Browse games (home)
+   ===================================================================== */
+async function viewHome() {
+  const search = h('input', { class: 'inp search', type: 'search', placeholder: 'Search games…', 'aria-label': 'Search games' });
+  const cat = h('select', { class: 'inp', 'aria-label': 'Category' }, h('option', { value: '' }, 'All categories'), CATEGORIES.map(c => h('option', { value: c }, c)));
+  const sort = h('select', { class: 'inp', 'aria-label': 'Sort' }, h('option', { value: 'popular' }, 'Most played'), h('option', { value: 'new' }, 'Newest'));
+  const grid = h('div', { class: 'grid' });
+  const more = h('button', { class: 'btn light', hidden: true }, 'Show more games');
+  const status = h('div');
+  app.append(
+    h('div', { class: 'hero' },
+      h('div', null,
+        h('div', { class: 'kicker' }, 'Click-the-picture quizzes ☆'),
+        h('h1', null, 'Find every dot with Hikari-chan!'),
+        h('div', { class: 'bubble r' }, 'Hi hi~! I\'m ', h('b', null, 'Hikari-chan'), ', your quiz host! Pick a picture below and find each dot as fast as you can. Or make your very own quiz~ ♡'),
+        h('div', { class: 'row', style: { marginTop: '14px' } }, h('a', { class: 'btn accent', href: '#/create' }, '+ Make a game'), h('a', { class: 'btn ghost', href: '#/import' }, 'Import'))),
+      h('div', { class: 'hero-art' }, artEl(hikariFullSVG(196, 'sparkle')), artEl(hoshiSVG(50), 'hoshi'))),
+    h('div', { class: 'filters' }, search, cat, sort), status, grid, h('div', { style: { textAlign: 'center', marginTop: '22px' } }, more));
+  let offset = 0, token = 0;
+  async function load(reset) {
+    const my = ++token;
+    if (reset) { offset = 0; grid.replaceChildren(); status.replaceChildren(h('p', { class: 'muted' }, 'Loading games…')); }
+    more.disabled = true;
+    try {
+      const list = await api.listGames({ q: search.value.trim(), category: cat.value, sort: sort.value, offset, limit: 24 });
+      if (my !== token) return;
+      status.replaceChildren();
+      if (reset && !list.length) status.append(h('div', { class: 'empty card' }, say('think', 72, [h('b', null, search.value || cat.value ? 'Hmm~ no games match that.' : 'No games yet!'), h('div', null, 'Be the first: ', h('a', { href: '#/create' }, 'make a game'), ' or ', h('a', { href: '#/import' }, 'import one'), ' ☆')], { center: true, name: false })));
+      list.forEach(g => grid.append(gameCard(g, null, grid.children.length)));
+      offset += list.length;
+      more.hidden = list.length < 24; more.disabled = false;
+    } catch (e) { status.replaceChildren(h('p', { class: 'err' }, errText(e))); }
+  }
+  let deb; search.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(() => load(true), 300); });
+  onCleanup(() => clearTimeout(deb));
+  cat.addEventListener('change', () => load(true));
+  sort.addEventListener('change', () => load(true));
+  more.addEventListener('click', () => load(false));
+  await load(true);
+}
+function gameCard(g, extra, i) {
+  return h('div', { class: themeFor(i || 0), style: { display: 'flex', flexDirection: 'column' } },
+    h('a', { class: 'gcard', href: '#/play/' + encodeURIComponent(g.id), style: { flex: 1 } },
+      h('div', { class: 'gthumb' }, h('img', { src: safeImg(g.image_url), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }), h('span', { class: 'gbadge' }, plural(questionCount(g), 'question'))),
+      h('div', { class: 'gbody' },
+        h('div', { class: 'gtitle' }, g.title),
+        h('div', { class: 'gmeta' }, 'by ', g.owner_name, ' · ', plural(g.plays, 'play'), ' · ', chanceInfo(g.chances).short),
+        g.credit_name ? h('div', { class: 'gmeta' }, '★ original by ', g.credit_name) : null)),
+    extra || null);
+}
+
+/* =====================================================================
+   VIEW: Play a game
+   ===================================================================== */
+async function viewPlay(id) {
+  app.append(h('p', { class: 'muted' }, 'Loading game…'));
+  const gen = renderGen;
+  const g = await api.getGame(id);
+  if (gen !== renderGen) return;
+  app.replaceChildren();
+  if (!g) { app.append(h('div', { class: 'card empty stack' }, say('shock', 72, [h('b', null, 'Game not found!'), h('div', null, 'It may have been deleted. (>_<)')], { center: true, name: false }), h('a', { class: 'btn', href: '#/' }, 'Browse games'))); return; }
+  document.title = g.title + ' – ' + SITE_NAME;
+  const me = api.me();
+  const isOwner = !!(me && me.id === g.owner_id);
+  const Q = buildQuestions(g);           // the questions (a group of same-named dots is one question)
+  const pinQ = [];                       // which question each dot belongs to
+  Q.forEach((q, qi) => q.pins.forEach(i => { pinQ[i] = qi; }));
+  const total = Q.length;
+  const rule = chanceInfo(g.chances);
+  const loginLink = '#/login?next=' + encodeURIComponent('/play/' + g.id);
+
+  const qBox = h('div', { class: 'qbox' }, h('span', null, 'Press Play to start~!'));
+  let qFace = hk('normal', 66), faceTimer = 0;
+  const qSay = h('div', { class: 'qsay' }, qFace, qBox);
+  function setFace(expr, ms) {
+    const f = hk(expr, 66); qFace.replaceWith(f); qFace = f;
+    clearTimeout(faceTimer);
+    if (ms) faceTimer = setTimeout(() => { if (st.running) setFace('normal'); }, ms);
+  }
+  onCleanup(() => clearTimeout(faceTimer));
+  const remEl = h('b', null, String(total)), scoreEl = h('b', null, '0%'), timeEl = h('b', null, '0:00.0');
+  const livesEl = h('b', { class: 'lives' }), missEl = h('b', null, '0');
+  const fourthStat = rule.lives ? h('div', { class: 'stat u1' }, h('small', null, 'Lives'), livesEl) : h('div', { class: 'stat u5' }, h('small', null, 'Mistakes'), missEl);
+  const S = buildStage(g);
+  const stageWrap = h('div', { class: 'stagewrap' }, S.el);
+  const pins = g.pins.map(p => S.makePin(p));
+  const board = h('div', null, h('p', { class: 'muted' }, 'Loading…'));
+
+  const st = { running: false, order: [], idx: 0, tries: 0, right: 0, done: 0, mistakes: 0, lives: rule.lives || 0, t0: 0, elapsed: 0, raf: 0, overlay: null };
+  function setOverlay(node) { if (st.overlay) st.overlay.remove(); st.overlay = node; if (node) { node.classList.add('flow'); stageWrap.append(node); } }
+  function showLives() {
+    const max = rule.lives || 0;
+    livesEl.textContent = max <= 5 ? '♥'.repeat(Math.max(0, st.lives)) + '♡'.repeat(Math.max(0, max - st.lives)) : st.lives + ' ♥';
+    livesEl.title = st.lives + ' of ' + max + ' lives left';
+  }
+  function updateStats() {
+    remEl.textContent = String(total - st.idx);
+    scoreEl.textContent = (st.done ? Math.round(st.right / st.done * 100) : 0) + '%';
+    missEl.textContent = String(st.mistakes);
+    showLives();
+  }
+  function startOverlay() {
+    setOverlay(h('div', { class: 'overlay' }, h('div', { class: 'panel stack' },
+      hk('sparkle', 84),
+      h('h2', { style: { margin: 0 } }, g.title),
+      h('p', { class: 'muted', style: { margin: '4px 0 0' } }, plural(total, 'question'), ' · click the right dot for each name'),
+      h('div', { class: 'rulebox' }, h('b', null, rule.short + ': '), rule.rule),
+      Q.some(q => q.pins.length > 1) ? h('div', { class: 'small muted' }, 'Some names are on more than one dot. Click any one of them: they count as one question.') : null,
+      h('button', { class: 'btn accent big', onclick: start }, icon('play', 20), 'Play'))));
+  }
+  function tick() { if (!st.running) return; st.elapsed = performance.now() - st.t0; timeEl.textContent = fmtTime(st.elapsed); st.raf = requestAnimationFrame(tick); }
+  function ask() { qBox.replaceChildren(h('span', { class: 'lbl' }, 'Where is'), h('span', { class: 'target' }, Q[st.order[st.idx]].label), h('span', { class: 'lbl q' }, '?')); }
+  function start() {
+    if (total < 1) return;
+    pins.forEach(b => { b.className = 'pin'; });
+    Object.assign(st, { running: true, order: shuffle(Q.map((_, i) => i)), idx: 0, tries: 0, right: 0, done: 0, mistakes: 0, lives: rule.lives || 0, t0: performance.now(), elapsed: 0 });
+    setOverlay(null); S.hideTip(); setFace('normal'); updateStats(); ask();
+    cancelAnimationFrame(st.raf); st.raf = requestAnimationFrame(tick);
+  }
+  function next() {
+    st.idx++; st.tries = 0; updateStats();
+    if (st.idx >= total) finish(false); else ask();
+  }
+  function mark(qi, cls) { Q[qi].pins.forEach(i => pins[i].classList.add(cls)); }
+  function reveal(qi) { mark(qi, 'missed'); const p = g.pins[Q[qi].pins[0]]; S.showTip(p, p.label); setTimeout(() => S.hideTip(), 1100); }
+  function finish(outOfChances) {
+    st.running = false; cancelAnimationFrame(st.raf);
+    st.elapsed = performance.now() - st.t0; timeEl.textContent = fmtTime(st.elapsed);
+    if (outOfChances) for (let k = st.idx; k < total; k++) mark(st.order[k], 'missed');
+    const score = Math.round(st.right / total * 100);
+    scoreEl.textContent = score + '%';
+    const headline = outOfChances ? 'Out of chances!' : score === 100 ? 'Perfect! ☆' : 'Finished!';
+    const mood = outOfChances ? ['shock', 'Oh no, out of chances! (>_<) One more try?']
+      : score === 100 ? ['sparkle', 'Perfect!! You found every one~ You\'re amazing! ☆']
+      : score >= 70 ? ['happy', 'Great job! So close to perfect ♪']
+      : score >= 40 ? ['wink', 'Nice try! Practice makes perfect~ (^_^)']
+      : ['cat', 'Don\'t give up! Let\'s try again together ♡'];
+    setFace(mood[0]);
+    qBox.replaceChildren(h('span', null, headline));
+    api.bumpPlays(g.id).catch(() => {});
+    const place = h('div', { class: 'placement' });
+    if (me) {
+      place.textContent = 'Saving your score…';
+      api.addScore(g.id, score, st.elapsed, st.mistakes)
+        .then(() => Promise.all([loadBoard(), api.myRank(g.id)]))
+        .then(([, mine]) => {
+          if (!mine) { place.textContent = 'Score saved.'; return; }
+          place.textContent = mine.rank <= 10 ? 'You\'re #' + mine.rank + ' on the leaderboard!' : 'Your best run is #' + mine.rank + ' of ' + mine.players + ' players.';
+          place.classList.add('good');
+        })
+        .catch(e => { place.textContent = 'Your score could not be saved: ' + errText(e); });
+    } else place.append(h('a', { href: loginLink }, 'Log in'), ' to get on the leaderboard.');
+    setOverlay(h('div', { class: 'overlay' }, h('div', { class: 'panel stack' },
+      hk(mood[0], 84),
+      h('div', { class: 'line' }, mood[1]),
+      h('div', { class: 'muted', style: { fontWeight: 800 } }, outOfChances ? 'Out of chances! Your score' : 'Your score'),
+      h('div', { class: 'bigscore' }, score + '%'),
+      h('div', null, h('b', null, st.right + ' / ' + total), ' right first try · ', h('b', null, fmtTime(st.elapsed)), ' · ', plural(st.mistakes, 'mistake')),
+      place,
+      h('div', { class: 'row', style: { justifyContent: 'center' } },
+        h('button', { class: 'btn accent', onclick: start }, 'Play again'),
+        h('button', { class: 'btn light', onclick: () => setOverlay(null) }, 'See the answers')))));
+  }
+  pins.forEach((b, i) => {
+    b.addEventListener('click', () => {
+      if (!st.running || b.classList.contains('ok') || b.classList.contains('missed') || b.classList.contains('late')) return;
+      const target = st.order[st.idx];
+      if (pinQ[i] === target) {
+        if (st.tries === 0) st.right++;
+        st.done++;
+        mark(target, st.tries === 0 ? 'ok' : 'late');
+        setFace(st.tries === 0 ? 'happy' : 'wink', 650);
+        next();
+        return;
+      }
+      // wrong click
+      st.mistakes++; st.tries++;
+      setFace('shock', 650);
+      b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
+      if (rule.lives) {
+        st.lives--;
+        updateStats();
+        if (st.lives <= 0) { reveal(target); finish(true); }
+        return;
+      }
+      if (rule.perDot && st.tries >= rule.perDot) { st.done++; reveal(target); next(); return; }
+      updateStats();
+    });
+    b.addEventListener('pointerenter', () => { if (/\b(ok|missed|late)\b/.test(b.className)) S.showTip(g.pins[i], g.pins[i].label); });
+    b.addEventListener('pointerleave', () => S.hideTip());
+  });
+  onCleanup(() => { st.running = false; cancelAnimationFrame(st.raf); });
+
+  async function loadBoard() {
+    try {
+      const [rows, mine] = await Promise.all([api.leaderboard(g.id), api.me() ? api.myRank(g.id) : null]);
+      const list = rows.length
+        ? h('ol', { class: 'lb' },
+            h('li', { class: 'lbhead' }, h('span', null, '#'), h('span', null, 'Player'), h('span', null, 'Accuracy'), h('span', null, 'Time')),
+            rows.map(r => h('li', { class: r.me ? 'me' : null },
+              h('span', { class: 'rk r' + r.rank }, r.rank),
+              h('span', { class: 'nm', title: r.name }, r.name, r.me ? h('span', { class: 'you' }, ' you') : null),
+              h('span', { class: 'acc' }, r.score + '%'),
+              h('span', { class: 'tm' }, fmtTime(r.time_ms)))))
+        : h('p', { class: 'muted' }, 'No scores yet. Be the first! ☆');
+      const extra = !api.me() ? h('p', { class: 'small muted', style: { margin: '10px 0 0' } }, h('a', { href: loginLink }, 'Log in'), ' to get on the leaderboard.')
+        : mine && mine.rank > 10 ? h('div', { class: 'mybest' }, 'Your best: #' + mine.rank + ' of ' + mine.players + ' · ' + mine.score + '% · ' + fmtTime(mine.time_ms)) : null;
+      board.replaceChildren(...[list, extra].filter(Boolean));
+    } catch (e) { board.replaceChildren(h('p', { class: 'muted' }, 'Could not load the leaderboard.')); }
+  }
+
+  const copyBtn = h('button', { class: 'btn light sm' }, icon('copy', 16), 'Make my own copy');
+  copyBtn.addEventListener('click', async () => {
+    if (!api.me()) { go('/login?next=' + encodeURIComponent('/play/' + g.id)); return; }
+    copyBtn.disabled = true; copyBtn.lastChild.textContent = 'Copying…';
+    try { const c = await copyGame(g); toast('Copied! You can change your copy now.'); go('/edit/' + c.id); }
+    catch (e) { toast(errText(e), true); copyBtn.disabled = false; copyBtn.lastChild.textContent = 'Make my own copy'; }
+  });
+
+  app.append(
+    h('div', { class: 'playgrid' },
+      h('div', { class: 'stack' },
+        h('div', null,
+          h('h1', null, g.title),
+          h('div', { class: 'row muted small', style: { gap: '8px' } }, h('span', { class: 'tag' }, g.category), h('span', { class: 'tag alt', title: rule.rule }, rule.short), g.group_same ? h('span', { class: 'tag', title: 'Dots with the same name count as one question' }, 'Same names grouped') : null, h('span', null, 'by ', h('b', null, g.owner_name)), h('span', null, '· ' + plural(total, 'question')), h('span', null, '· ' + plural(g.plays, 'play')), g.is_public ? null : h('span', { class: 'tag' }, 'Unlisted'))),
+        creditBox(g),
+        h('div', null,
+          h('div', { class: 'qbar' }, qSay,
+            h('div', { class: 'stat u2' }, h('small', null, 'Left'), remEl),
+            h('div', { class: 'stat u1' }, h('small', null, 'Score'), scoreEl),
+            fourthStat,
+            h('div', { class: 'stat u3' }, h('small', null, 'Time'), timeEl)),
+          stageWrap),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn light sm', onclick: start }, '↻ Restart'),
+          isOwner ? h('a', { class: 'btn light sm', href: '#/edit/' + encodeURIComponent(g.id) }, icon('edit', 16), 'Edit') : copyBtn,
+          isOwner ? h('button', { class: 'btn light sm', onclick: () => downloadJSON(fileName(g.title) + '.pinquiz.json', gameFile(g)) }, icon('dl', 16), 'Download game file') : null),
+        g.description ? h('p', null, g.description) : null),
+      h('aside', { class: 'card u2' },
+        h('div', { class: 'lbtitle' }, artEl(hoshiSVG(42, 'happy')), h('h2', null, 'Leaderboard')),
+        h('p', { class: 'small muted', style: { margin: '0 0 12px' } }, 'Top 10 players: most accurate first, then fastest. Each player\'s best run counts.'),
+        board)));
+  updateStats();
+  startOverlay();
+  loadBoard();
+}
+
+// Copy the picture into your own storage if possible (so it keeps working if the original goes away)
+async function copyImage(url) {
+  if (DEMO) return { url, path: null };
+  try {
+    if (/^data:/.test(url)) { const b = await dataUrlToBlob(url); return await api.uploadImage(b); }
+    const r = await fetch(url, { mode: 'cors', referrerPolicy: 'no-referrer' });
+    if (!r.ok) throw new Error('fetch failed');
+    let b = await r.blob();
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(b.type)) throw new Error('type');
+    if (b.size > 5 * 1024 * 1024) throw new Error('too big');
+    return await api.uploadImage(b);
+  } catch (e) {
+    return { url, path: null }; // fall back to linking the original picture
+  }
+}
+async function copyGame(g) {
+  const img = await copyImage(g.image_url);
+  const credit = g.credit_locked || g.credit_name
+    ? { credit_name: g.credit_name, credit_url: g.credit_url, source_url: g.source_url, source_site: g.source_site }
+    : { credit_name: g.owner_name, credit_url: siteBase() + '#/play/' + g.id, source_url: siteBase() + '#/play/' + g.id, source_site: SITE_NAME };
+  return api.saveGame(Object.assign({}, g, { id: null, image_url: img.url, image_path: img.path, is_public: true, credit_locked: true }, credit));
+}
+
+/* =====================================================================
+   VIEW: Create / edit a game
+   ===================================================================== */
+async function viewEditor(id) {
+  const me = api.me();
+  if (!me) { needLogin(id ? '/edit/' + id : '/create', 'Log in (or sign up for free) to make your own games.'); return; }
+  let g;
+  if (id) {
+    app.append(h('p', { class: 'muted' }, 'Loading…'));
+    const gen = renderGen;
+    g = await api.getGame(id);
+    if (gen !== renderGen) return;
+    app.replaceChildren();
+    if (!g) { app.append(h('div', { class: 'card empty' }, say('shock', 72, h('b', null, 'Game not found!'), { center: true, name: false }))); return; }
+    if (g.owner_id !== me.id) { app.append(h('div', { class: 'card empty stack' }, say('think', 72, h('b', null, 'This isn\'t your game~'), { center: true, name: false }), h('p', null, 'You can only edit games you made. Use “Make my own copy” on the game page instead.'), h('a', { class: 'btn', href: '#/play/' + encodeURIComponent(id) }, 'Back to the game'))); return; }
+    g = JSON.parse(JSON.stringify(g));
+  } else {
+    g = { id: null, title: '', description: '', category: 'Other', image_url: '', image_path: null, img_w: 700, img_h: 550, pins: [], is_public: true, credit_name: null, credit_url: null, source_url: null, source_site: null, credit_locked: false };
+  }
+  document.title = (id ? 'Edit: ' + g.title : 'Make a game') + ' – ' + SITE_NAME;
+  const originalPath = g.image_path;
+  let pendingBlob = null, objUrl = null, selected = -1, dirty = false;
+  onCleanup(() => { if (objUrl) URL.revokeObjectURL(objUrl); });
+  const markDirty = () => { dirty = true; };
+  const beforeUnload = e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } };
+  window.addEventListener('beforeunload', beforeUnload);
+  onCleanup(() => window.removeEventListener('beforeunload', beforeUnload));
+
+  // ----- form fields -----
+  const title = h('input', { class: 'inp', maxlength: '120', placeholder: 'e.g. Countries of South America', value: g.title });
+  const desc = h('textarea', { class: 'inp', maxlength: '1000', placeholder: 'Optional: a short description or instructions' }); desc.value = g.description;
+  const cat = h('select', { class: 'inp' }, CATEGORIES.map(c => h('option', { value: c }, c))); cat.value = g.category;
+  const vis = h('select', { class: 'inp' }, h('option', { value: '1' }, 'Public (listed in Browse)'), h('option', { value: '0' }, 'Unlisted (link only)')); vis.value = g.is_public ? '1' : '0';
+  const chances = chanceSelect(g.chances);
+  const chanceHelp = h('p', { class: 'muted small', style: { margin: '6px 0 0' } }, chanceInfo(g.chances).rule);
+  chances.addEventListener('change', () => { chanceHelp.textContent = chanceInfo(chances.value).rule + (g.id && chances.value !== g.chances ? ' Changing this starts a fresh leaderboard.' : ''); });
+  [title, desc, cat, vis, chances].forEach(el => el.addEventListener('input', markDirty));
+  const groupBox = h('input', { type: 'checkbox' }); groupBox.checked = !!g.group_same;
+  const groupInfo = h('p', { class: 'muted small', style: { margin: '6px 0 0' } });
+  function updateGroupInfo() {
+    const reps = repeatedNames(g.pins);
+    const changed = g.id && groupBox.checked !== !!g.group_same ? ' Changing this starts a fresh leaderboard.' : '';
+    if (!reps.length) { groupInfo.textContent = 'No dots share a name right now.' + changed; return; }
+    const list = reps.map(r => r.label + ' ×' + r.n).join(', ');
+    groupInfo.textContent = (groupBox.checked ? 'Grouped (one question each): ' : 'Not grouped, so each of these dots is its own question: ') + list + '.' + changed;
+  }
+  groupBox.addEventListener('change', () => { markDirty(); updateGroupInfo(); });
+  const creditName = h('input', { class: 'inp', placeholder: 'Who made the original (optional)', value: g.credit_name || '' });
+  const creditUrl = h('input', { class: 'inp', placeholder: 'Link to the original (optional)', value: g.source_url || '' });
+  [creditName, creditUrl].forEach(el => el.addEventListener('input', markDirty));
+
+  // ----- picture area -----
+  const picArea = h('div');
+  const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true });
+  const urlIn = h('input', { class: 'inp', type: 'url', placeholder: 'https://… link to a picture' });
+  const picErr = h('div', { class: 'err', hidden: true });
+  const plist = h('ul', { class: 'plist' });
+  const countEl = h('span', { class: 'muted small' });
+  let S = null;
+
+  async function useFile(file) {
+    picErr.hidden = true;
+    try {
+      const r = await prepareImage(file);
+      if (objUrl) URL.revokeObjectURL(objUrl);
+      objUrl = URL.createObjectURL(r.blob);
+      pendingBlob = r.blob; g.image_url = objUrl; g.image_path = null; g.img_w = r.w; g.img_h = r.h; markDirty();
+      drawPicture();
+    } catch (e) { picErr.textContent = errText(e); picErr.hidden = false; }
+  }
+  async function useUrl() {
+    const u = urlIn.value.trim();
+    picErr.hidden = true;
+    if (!safeLink(u)) { picErr.textContent = 'Please paste a full picture link starting with https://'; picErr.hidden = false; return; }
+    try {
+      const im = await loadImage(u);
+      pendingBlob = null; g.image_url = u; g.image_path = null; g.img_w = im.naturalWidth; g.img_h = im.naturalHeight; markDirty();
+      drawPicture();
+    } catch (e) { picErr.textContent = 'That link did not load as a picture. Try uploading the picture file instead.'; picErr.hidden = false; }
+  }
+  fileIn.addEventListener('change', () => { if (fileIn.files[0]) useFile(fileIn.files[0]); fileIn.value = ''; });
+
+  function drawPicture() {
+    if (!g.image_url) {
+      const drop = h('div', { class: 'drop stack' },
+        artEl(hoshiSVG(64)),
+        h('h3', null, 'Add a picture to start'),
+        h('div', { class: 'muted small' }, 'A map, diagram, photo… anything you want people to click on.'),
+        h('div', null, h('button', { class: 'btn accent', type: 'button', onclick: () => fileIn.click() }, icon('up', 18), 'Upload a picture')),
+        h('div', { class: 'muted small' }, 'or drag a picture file here, or paste a picture link:'),
+        h('div', { class: 'row', style: { maxWidth: '460px', margin: '8px auto 0' } }, h('div', { style: { flex: 1 } }, urlIn), h('button', { class: 'btn light', type: 'button', onclick: useUrl }, 'Use link')));
+      drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+      drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+      drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) useFile(f); });
+      picArea.replaceChildren(drop, picErr, fileIn);
+      S = null; drawList(); return;
+    }
+    S = buildStage(g);
+    S.el.style.cursor = 'crosshair';
+    // click on the picture = add a dot
+    S.el.addEventListener('click', e => {
+      if (e.target.closest('.pin')) return;
+      if (g.pins.length >= MAX_PINS) { toast('A game can have up to ' + MAX_PINS + ' dots.', true); return; }
+      const r = S.el.getBoundingClientRect();
+      g.pins.push({ label: '', x: round4(clamp01((e.clientX - r.left) / r.width)), y: round4(clamp01((e.clientY - r.top) / r.height)) });
+      selected = g.pins.length - 1; markDirty();
+      drawPins(); drawList(true);
+    });
+    picArea.replaceChildren(S.el,
+      h('div', { style: { marginTop: '12px' } }, tipBox([h('b', null, 'Click the picture'), ' to drop a dot, then type its name. ', h('b', null, 'Drag'), ' a dot to move it~ ☆'])),
+      h('div', { class: 'row', style: { marginTop: '8px' } },
+        h('button', { class: 'btn light sm', type: 'button', onclick: () => fileIn.click() }, icon('up', 16), 'Change picture'),
+        g.credit_locked ? null : h('span', { class: 'muted small' }, 'Changing the picture keeps your dots where they are.')),
+      picErr, fileIn);
+    drawPins();
+    drawList();
+  }
+  function drawPins() {
+    if (!S) return;
+    S.el.querySelectorAll('.pin,.pin-num').forEach(n => n.remove());
+    g.pins.forEach((p, i) => {
+      const b = S.makePin(p, i === selected ? 'sel' : '');
+      const num = h('span', { class: 'pin-num', style: { left: (p.x * 100) + '%', top: (p.y * 100) + '%' } }, i + 1);
+      S.el.append(num);
+      b.title = p.label || '(no name yet)';
+      // drag to move
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation();
+        selected = i; highlight();
+        b.setPointerCapture(e.pointerId);
+        const r = S.el.getBoundingClientRect();
+        let moved = false;
+        const move = ev => {
+          moved = true;
+          p.x = round4(clamp01((ev.clientX - r.left) / r.width)); p.y = round4(clamp01((ev.clientY - r.top) / r.height));
+          b.style.left = num.style.left = (p.x * 100) + '%'; b.style.top = num.style.top = (p.y * 100) + '%';
+        };
+        const up = () => { b.removeEventListener('pointermove', move); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up); if (moved) markDirty(); const inp = plist.children[i] && plist.children[i].querySelector('input'); if (inp && !moved) inp.focus(); };
+        b.addEventListener('pointermove', move); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+      });
+      b.addEventListener('click', e => e.stopPropagation());
+    });
+  }
+  function highlight() {
+    if (S) S.el.querySelectorAll('.pin').forEach((b, i) => b.classList.toggle('sel', i === selected));
+    [...plist.children].forEach((li, i) => li.classList.toggle('sel', i === selected));
+  }
+  function drawList(focusLast) {
+    countEl.textContent = plural(g.pins.length, 'dot');
+    updateGroupInfo();
+    if (!g.pins.length) { plist.replaceChildren(h('li', { class: 'muted small' }, g.image_url ? 'No dots yet — click the picture to add one.' : 'Add a picture first.')); return; }
+    plist.replaceChildren(...g.pins.map((p, i) => {
+      const inp = h('input', { class: 'inp', value: p.label, maxlength: '200', placeholder: 'Name for dot ' + (i + 1) });
+      inp.addEventListener('input', () => { p.label = inp.value; markDirty(); updateGroupInfo(); if (S) { const b = S.el.querySelectorAll('.pin')[i]; if (b) b.title = inp.value; } });
+      inp.addEventListener('focus', () => { selected = i; highlight(); });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+      const del = h('button', { class: 'iconbtn', type: 'button', title: 'Delete this dot', 'aria-label': 'Delete dot ' + (i + 1) }, icon('trash', 17));
+      del.addEventListener('click', () => { g.pins.splice(i, 1); selected = -1; markDirty(); drawPins(); drawList(); });
+      return h('li', { class: i === selected ? 'sel' : null }, h('span', { class: 'n' }, i + 1), inp, del);
+    }));
+    if (focusLast) { const last = plist.lastChild.querySelector('input'); last.focus({ preventScroll: true }); plist.scrollTop = plist.scrollHeight; }
+  }
+
+  // ----- save / delete -----
+  const formErr = h('div', { class: 'err', hidden: true });
+  const saveBtn = h('button', { class: 'btn accent', type: 'button' }, 'Save game');
+  saveBtn.addEventListener('click', async () => {
+    formErr.hidden = true;
+    g.title = title.value; g.description = desc.value; g.category = cat.value; g.is_public = vis.value === '1'; g.chances = chances.value; g.group_same = groupBox.checked;
+    if (!g.credit_locked) {
+      g.credit_name = creditName.value.trim() || null;
+      const cu = creditUrl.value.trim();
+      g.source_url = safeLink(cu) || null; g.credit_url = g.source_url; g.source_site = null;
+    }
+    const problems = [];
+    if (!g.title.trim()) problems.push('Give your game a title.');
+    if (!g.image_url) problems.push('Add a picture.');
+    if (g.pins.length < 2) problems.push('Add at least 2 dots.');
+    const unnamed = g.pins.map((p, i) => p.label.trim() ? null : i + 1).filter(Boolean);
+    if (unnamed.length) problems.push('Give every dot a name (missing: dot ' + unnamed.slice(0, 8).join(', ') + (unnamed.length > 8 ? '…' : '') + ').');
+    if (!g.credit_locked && creditUrl.value.trim() && !safeLink(creditUrl.value.trim())) problems.push('The credit link must start with https://');
+    if (problems.length) { formErr.replaceChildren(...problems.map(p => h('div', null, p))); formErr.hidden = false; return; }
+    saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+    try {
+      if (pendingBlob) { const up = await api.uploadImage(pendingBlob); g.image_url = up.url; g.image_path = up.path; pendingBlob = null; }
+      const saved = await api.saveGame(g);
+      if (originalPath && originalPath !== saved.image_path) api.removeImage(originalPath).catch(() => {});
+      dirty = false;
+      toast('Saved!');
+      go('/play/' + saved.id);
+    } catch (e) { formErr.textContent = errText(e); formErr.hidden = false; saveBtn.disabled = false; saveBtn.textContent = 'Save game'; }
+  });
+  let delBtn = null;
+  if (g.id) {
+    delBtn = h('button', { class: 'btn danger', type: 'button' }, icon('trash', 16), 'Delete game');
+    let armed = false, t;
+    delBtn.addEventListener('click', async () => {
+      if (!armed) { armed = true; delBtn.classList.add('armed'); delBtn.lastChild.textContent = 'Click again to delete forever'; t = setTimeout(() => { armed = false; delBtn.classList.remove('armed'); delBtn.lastChild.textContent = 'Delete game'; }, 4000); return; }
+      clearTimeout(t); delBtn.disabled = true;
+      try { await api.deleteGame(g); dirty = false; toast('Game deleted'); go('/mine'); } catch (e) { toast(errText(e), true); delBtn.disabled = false; }
+    });
+    onCleanup(() => clearTimeout(t));
+  }
+
+  const creditSection = g.credit_locked
+    ? h('div', { class: 'stack' }, h('label', { class: 'f' }, 'Credit'), creditBox(g), h('p', { class: 'muted small', style: { margin: '6px 0 0' } }, 'This game was imported or copied, so the original creator\'s credit stays on it and can\'t be removed.'))
+    : h('details', null, h('summary', { style: { cursor: 'pointer', fontWeight: 800 } }, 'Based on someone else\'s work? Add credit'),
+        h('div', { class: 'stack', style: { marginTop: '10px' } }, creditName, creditUrl));
+
+  app.append(
+    pageTitle(g.id ? 'Edit game' : 'Make a game', g.id ? null : 'Let\'s make a quiz together~! Add a picture, drop dots on it, and name each one ♪', g.id ? null : 'cat'),
+    h('div', { class: 'edgrid' },
+      h('div', { class: 'stack' }, h('div', { class: 'card' }, picArea)),
+      h('div', { class: 'stack' },
+        h('div', { class: 'card' },
+          h('div', { class: 'row', style: { marginBottom: '8px' } }, h('h2', { style: { margin: 0 } }, 'Dots'), h('span', { class: 'spacer' }), countEl),
+          plist),
+        h('div', { class: 'card stack' },
+          h('div', null, h('label', { class: 'f' }, 'Title'), title),
+          h('div', null, h('label', { class: 'f' }, 'Description'), desc),
+          h('div', null, h('label', { class: 'f' }, 'Category'), cat),
+          h('div', null, h('label', { class: 'f' }, 'How many chances do players get?'), chances, chanceHelp),
+          h('div', null, h('label', { class: 'check' }, groupBox, 'Group Questions With Same Text'), h('p', { class: 'muted small', style: { margin: '4px 0 0' } }, 'Dots with the same name count as one question: clicking any of them answers it, and it\'s worth one point.'), groupInfo),
+          h('div', null, h('label', { class: 'f' }, 'Who can find it?'), vis),
+          creditSection),
+        formErr,
+        h('div', { class: 'row' }, saveBtn, g.id ? h('a', { class: 'btn light', href: '#/play/' + encodeURIComponent(g.id) }, 'Cancel') : null, h('span', { class: 'spacer' }), delBtn))));
+  drawPicture();
+}
+
+/* =====================================================================
+   VIEW: My games
+   ===================================================================== */
+async function viewMine() {
+  const me = api.me();
+  if (!me) { needLogin('/mine'); return; }
+  app.append(h('div', { class: 'mine-head' }, h('div', null, h('h1', null, 'My games'), h('p', null, 'Games you made, copied or imported.')),
+    h('div', { class: 'row' }, h('a', { class: 'btn accent', href: '#/create' }, '+ Make a game'), h('a', { class: 'btn ghost', href: '#/import' }, 'Import'))));
+  const grid = h('div', { class: 'grid' }); app.append(grid);
+  const gen = renderGen;
+  const list = await api.myGames();
+  if (gen !== renderGen) return;
+  if (!list.length) { grid.replaceWith(h('div', { class: 'card empty' }, say('think', 72, [h('b', null, 'You haven\'t made any games yet~'), h('div', null, h('a', { href: '#/create' }, 'Make one'), ' or ', h('a', { href: '#/import' }, 'import one'), ' ☆')], { center: true, name: false }))); return; }
+  list.forEach((g, i) => grid.append(gameCard(g, h('div', { class: 'row', style: { marginTop: '10px' } },
+    h('a', { class: 'btn sm light', href: '#/edit/' + encodeURIComponent(g.id) }, icon('edit', 15), 'Edit'),
+    h('button', { class: 'btn sm light', onclick: () => downloadJSON(fileName(g.title) + '.pinquiz.json', gameFile(g)) }, icon('dl', 15), 'File'),
+    g.is_public ? null : h('span', { class: 'tag' }, 'Unlisted')))));
+}
+
+/* =====================================================================
+   VIEW: Import (PurposeGames + game files)
+   ===================================================================== */
+function bookmarkletHref() {
+  const site = siteBase();
+  const code = `(function(){try{var S=${JSON.stringify(site)};var s=document.getElementById('quizsurface');var ds=s?s.querySelectorAll('.dot'):[];if(!s||!ds.length){alert('Open a PurposeGames IMAGE QUIZ page first (the page with the big Play button), then click this bookmark again.');return;}var r=s.getBoundingClientRect();var st=document.getElementById('start');var m=st&&st.getAttribute('data-meta');m=m?m.split('|'):[];var W=parseFloat(m[6])||r.width||700,H=parseFloat(m[7])||r.height||550;var bg=(s.style.backgroundImage||getComputedStyle(s).backgroundImage||'').replace(/^url\\(["']?/,'').replace(/["']?\\)$/,'');var pins=[];for(var i=0;i<ds.length;i++){var d=ds[i],b=d.getBoundingClientRect(),x,y;if(b.width&&r.width){x=(b.left+b.width/2-r.left)/r.width;y=(b.top+b.height/2-r.top)/r.height;}else{x=(parseFloat(d.getAttribute('data-x'))+5)/W;y=(parseFloat(d.getAttribute('data-y'))+5)/H;}pins.push({label:d.getAttribute('data-text')||'',x:Math.round(x*10000)/10000,y:Math.round(y*10000)/10000});}var t=document.querySelector('h1');var og=document.querySelector('meta[property="og:description"]');var who=(og&&(og.content.match(/created by member (.+?) and has/)||[])[1])||'';var prof='';var as=document.querySelectorAll('a[href*="/user/"]');for(var j=0;j<as.length;j++){if(as[j].textContent.trim()===who){prof=as[j].href;break;}}var c=document.querySelector('link[rel=canonical]');var grp=m.length>4&&(m[4]==='1'||m[4]==='0')?m[4]==='1':null;var data={v:1,title:t?t.textContent.trim():document.title,creator:who,creatorUrl:prof,sourceUrl:c?c.href:location.href,imageUrl:bg,w:W,h:H,pins:pins,group:grp};var w=window.open(S+'#/import?pg='+encodeURIComponent(JSON.stringify(data)),'_blank');if(!w){location.href=S+'#/import?pg='+encodeURIComponent(JSON.stringify(data));}}catch(e){alert('Sorry, this page could not be read: '+e.message);}})();`;
+  return 'javascript:' + encodeURIComponent(code);
+}
+function parsePgPayload(raw) {
+  let d; try { d = JSON.parse(raw); } catch (e) { return null; }
+  if (!d || !Array.isArray(d.pins) || !d.pins.length) return null;
+  const pins = d.pins.slice(0, MAX_PINS).map(p => ({ label: String(p.label || '').trim().slice(0, 200), x: round4(clamp01(+p.x)), y: round4(clamp01(+p.y)) })).filter(p => p.label && isFinite(p.x) && isFinite(p.y));
+  const imageUrl = safeLink(d.imageUrl);
+  const sourceUrl = safeLink(d.sourceUrl);
+  if (!pins.length || !imageUrl) return null;
+  return {
+    title: String(d.title || 'Imported game').trim().slice(0, 120), creator: String(d.creator || '').trim().slice(0, 80),
+    creatorUrl: safeLink(d.creatorUrl), sourceUrl, imageUrl,
+    w: Math.max(50, Math.min(4000, +d.w || 700)), h: Math.max(50, Math.min(4000, +d.h || 550)), pins,
+    group: d.group === true ? true : d.group === false ? false : null
+  };
+}
+async function viewImport(params) {
+  const PKEY = 'pinquiz-pending-import';
+  let raw = params.get('pg');
+  if (raw) { store.set(PKEY, raw, true); history.replaceState(null, '', siteBase() + '#/import'); }
+  else raw = store.get(PKEY, true);
+  const pg = raw ? parsePgPayload(raw) : null;
+  if (raw && !pg) store.del(PKEY, true);
+  const me = api.me();
+
+  app.append(pageTitle('Import games', 'Bring in games from PurposeGames, or load a game file~ I\'ll keep the original creator\'s name on every one ♡', 'wink'));
+
+  // ----- A: a PurposeGames game is waiting to be saved -----
+  if (pg) {
+    const g = { title: pg.title, description: '', category: 'Other', image_url: pg.imageUrl, img_w: pg.w, img_h: pg.h, pins: pg.pins };
+    const S = buildStage(g);
+    g.pins.forEach(p => { const b = S.makePin(p, 'static'); b.addEventListener('pointerenter', () => S.showTip(p, p.label)); b.addEventListener('pointerleave', () => S.hideTip()); });
+    const title = h('input', { class: 'inp', maxlength: '120', value: pg.title });
+    const cat = h('select', { class: 'inp' }, CATEGORIES.map(c => h('option', { value: c }, c))); cat.value = 'Other';
+    const vis = h('select', { class: 'inp' }, h('option', { value: '1' }, 'Public (listed in Browse)'), h('option', { value: '0' }, 'Unlisted (link only)'));
+    const chances = chanceSelect('all');
+    const reps = repeatedNames(pg.pins);
+    const groupBox = h('input', { type: 'checkbox' }); groupBox.checked = pg.group != null ? pg.group : reps.length > 0;
+    const groupNote = h('p', { class: 'muted small', style: { margin: '4px 0 0' } },
+      (pg.group != null ? (pg.group ? 'This game is grouped on PurposeGames, so it starts ticked.' : 'This game isn\'t grouped on PurposeGames, so it starts unticked.') + ' ' : '') +
+      (reps.length ? 'Names used on more than one dot: ' + reps.map(r => r.label + ' ×' + r.n).join(', ') + '.' : 'No dots share a name in this game.'));
+    const err = h('div', { class: 'err', hidden: true });
+    const dup = h('div', { class: 'note', hidden: true });
+    const saveBtn = h('button', { class: 'btn accent', type: 'button' }, 'Save to my games');
+    const cancelBtn = h('button', { class: 'btn light', type: 'button', onclick: () => { store.del(PKEY, true); render(); } }, 'Discard');
+    const credit = { credit_name: pg.creator || 'a PurposeGames member', credit_url: pg.creatorUrl || pg.sourceUrl, source_url: pg.sourceUrl, source_site: 'PurposeGames' };
+    saveBtn.addEventListener('click', async () => {
+      err.hidden = true;
+      if (!title.value.trim()) { err.textContent = 'Please give the game a title.'; err.hidden = false; return; }
+      saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+      try {
+        const img = await copyImage(pg.imageUrl);
+        const saved = await api.saveGame(Object.assign({ id: null, title: title.value, description: '', category: cat.value, image_url: img.url, image_path: img.path, img_w: pg.w, img_h: pg.h, pins: pg.pins, is_public: vis.value === '1', chances: chances.value, group_same: groupBox.checked, credit_locked: true }, credit));
+        store.del(PKEY, true);
+        toast('Imported! The original creator is credited on the game page.');
+        go('/play/' + saved.id);
+      } catch (e) { err.textContent = errText(e); err.hidden = false; saveBtn.disabled = false; saveBtn.textContent = 'Save to my games'; }
+    });
+    if (me && pg.sourceUrl) api.myGames().then(list => { const same = list.find(x => x.source_url === pg.sourceUrl); if (same) { dup.replaceChildren('You already imported this game: ', h('a', { href: '#/play/' + encodeURIComponent(same.id) }, same.title), '. Saving again makes a second copy.'); dup.hidden = false; } }).catch(() => {});
+    app.append(h('div', { class: 'edgrid', style: { marginBottom: '28px' } },
+      h('div', { class: 'card stack' }, h('h2', { style: { margin: 0 } }, 'Ready to import'), say('sparkle', 56, ['Ooh~ I found ', h('b', null, plural(pg.pins.length, 'dot')), '! Hover a dot to see its name ♪'], { name: false }), S.el),
+      h('div', { class: 'stack' },
+        h('div', { class: 'card stack' },
+          creditBox(Object.assign({}, g, credit)),
+          h('div', null, h('label', { class: 'f' }, 'Title'), title),
+          h('div', null, h('label', { class: 'f' }, 'Category'), cat),
+          h('div', null, h('label', { class: 'f' }, 'How many chances do players get?'), chances),
+          h('div', null, h('label', { class: 'check' }, groupBox, 'Group Questions With Same Text'), groupNote),
+          h('div', null, h('label', { class: 'f' }, 'Who can find it?'), vis),
+          h('p', { class: 'muted small', style: { margin: 0 } }, 'The credit above is attached automatically and can\'t be removed.')),
+        dup, err,
+        me ? h('div', { class: 'row' }, saveBtn, cancelBtn)
+           : h('div', { class: 'card stack' }, h('b', null, 'Log in to save this game'), h('p', { class: 'muted small', style: { margin: 0 } }, 'Don\'t worry — this import will still be here after you log in.'),
+               h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/login?next=' + encodeURIComponent('/import') }, 'Log in'), h('a', { class: 'btn accent', href: '#/signup?next=' + encodeURIComponent('/import') }, 'Sign up'), cancelBtn)))));
+  } else if (raw) {
+    app.append(h('div', { class: 'err', style: { marginBottom: '20px' } }, 'That import didn\'t contain a readable image quiz. Make sure you click the bookmark on a PurposeGames image quiz page.'));
+  }
+
+  // ----- B: how to import from PurposeGames -----
+  const bm = h('a', { class: 'bookmarklet', href: bookmarkletHref(), title: 'Drag me to your bookmarks bar', onclick: e => { e.preventDefault(); toast('Drag this button up to your bookmarks bar (don\'t click it here).'); } }, '★ Send to ' + SITE_NAME);
+  const copyCode = h('button', { class: 'btn light sm', type: 'button' }, 'Copy bookmark code instead');
+  copyCode.addEventListener('click', async () => { try { await navigator.clipboard.writeText(decodeURIComponent(bm.getAttribute('href'))); toast('Copied! Make a new bookmark and paste this as its address (URL).'); } catch (e) { toast('Your browser blocked copying. Use the drag method instead.', true); } });
+
+  // ----- C: game files -----
+  const fileIn = h('input', { type: 'file', accept: '.json,application/json', multiple: true, hidden: true });
+  const fileMsg = h('div');
+  fileIn.addEventListener('change', async () => {
+    const files = [...fileIn.files]; fileIn.value = '';
+    if (!api.me()) { go('/login?next=' + encodeURIComponent('/import')); return; }
+    let ok = 0; const bad = [];
+    fileMsg.replaceChildren(h('p', { class: 'muted' }, 'Importing…'));
+    for (const f of files) {
+      try {
+        const d = JSON.parse(await f.text());
+        if (!d || !Array.isArray(d.pins) || !d.image_url) throw new Error('not a game file');
+        const pins = d.pins.slice(0, MAX_PINS).map(p => ({ label: String(p.label || '').trim().slice(0, 200), x: round4(clamp01(+p.x)), y: round4(clamp01(+p.y)) })).filter(p => p.label);
+        if (pins.length < 1 || !safeImg(d.image_url) || /^blob:/.test(d.image_url)) throw new Error('missing dots or picture');
+        const img = await copyImage(d.image_url);
+        await api.saveGame({ id: null, title: String(d.title || 'Imported game').slice(0, 120) || 'Imported game', description: String(d.description || '').slice(0, 1000), category: CATEGORIES.includes(d.category) ? d.category : 'Other', image_url: img.url, image_path: img.path, img_w: +d.img_w || 700, img_h: +d.img_h || 550, pins, is_public: d.is_public !== false, chances: chanceInfo(d.chances).v, group_same: !!d.group_same, credit_name: d.credit_name || null, credit_url: safeLink(d.credit_url), source_url: safeLink(d.source_url), source_site: d.source_site || null, credit_locked: !!d.credit_locked });
+        ok++;
+      } catch (e) { bad.push(f.name); }
+    }
+    fileMsg.replaceChildren(
+      ok ? h('div', { class: 'okmsg' }, plural(ok, 'game'), ' imported. ', h('a', { href: '#/mine' }, 'See my games')) : null,
+      bad.length ? h('div', { class: 'err', style: { marginTop: '8px' } }, 'Could not read: ', bad.join(', ')) : null);
+  });
+
+  app.append(h('div', { class: 'twocol' },
+    h('div', { class: 'card stack u1' },
+      h('h2', null, 'From PurposeGames'),
+      h('ol', { class: 'steps' },
+        h('li', null, h('b', null, 'One-time setup: '), 'drag this pink button up onto your browser\'s bookmarks bar.', h('div', { style: { margin: '10px 0 4px' } }, bm), h('div', { class: 'muted small' }, 'Can\'t see a bookmarks bar? Press Ctrl+Shift+B (Windows) or ⌘+Shift+B (Mac).')),
+        h('li', null, 'Go to PurposeGames and open any ', h('b', null, 'image quiz'), ' (the page with the Play button).'),
+        h('li', null, 'Click the ', h('b', null, '★ Send to ' + SITE_NAME), ' bookmark. The game opens here, ready to save.')),
+      h('div', { class: 'note' }, 'Every imported game shows the original creator\'s name and a link back to the original game. This works on a computer (not on phones).'),
+      h('div', null, copyCode)),
+    h('div', { class: 'card stack u3' },
+      h('h2', null, 'From a game file'),
+      h('p', { class: 'muted', style: { margin: 0 } }, 'Every game on ' + SITE_NAME + ' can be downloaded as a small “game file” (look for the Download button). Load one or more here to add them to your games.'),
+      h('div', null, h('button', { class: 'btn', type: 'button', onclick: () => fileIn.click() }, icon('up', 18), 'Choose game files')),
+      fileIn, fileMsg)));
+}
+
+/* =====================================================================
+   VIEWS: Sign up / Log in / Password
+   ===================================================================== */
+function afterAuth(params) { const n = params && params.get('next'); go(n && n.startsWith('/') ? n : '/'); }
+function googleBlock(label) {
+  if (!GOOGLE) return null;
+  const b = h('button', { class: 'btn light gbtn', type: 'button', style: { width: '100%' } }, label);
+  b.addEventListener('click', async () => {
+    b.disabled = true; b.textContent = 'Opening Google…';
+    try { await api.signInWithGoogle(); }
+    catch (e) { toast(errText(e), true); b.disabled = false; b.textContent = label; }
+  });
+  return [b, h('div', { class: 'ordiv' }, h('span', null, 'or use your email'))];
+}
+function viewSignup(params) {
+  if (api.me()) { afterAuth(params); return; }
+  const user = h('input', { class: 'inp', autocomplete: 'username', maxlength: '24', placeholder: 'e.g. QuizWhiz' });
+  const email = h('input', { class: 'inp', type: 'email', autocomplete: 'email', placeholder: 'you@example.com' });
+  const pw = h('input', { class: 'inp', type: 'password', autocomplete: 'new-password', placeholder: 'At least 6 characters' });
+  const err = h('div', { class: 'err', hidden: true }), ok = h('div', { class: 'okmsg', hidden: true });
+  const btn = h('button', { class: 'btn accent', type: 'submit', style: { width: '100%' } }, 'Create my account');
+  const form = h('form', { class: 'card stack' },
+    say('happy', 72, [h('b', null, 'Yay, a new friend! ♡'), h('div', null, 'Sign up free to make games and save your scores~')], { center: true, name: false }),
+    h('h1', { style: { textAlign: 'center' } }, 'Sign up'),
+    DEMO ? h('div', { class: 'note' }, 'Demo mode: any password works and nothing is sent anywhere.') : null,
+    googleBlock('Sign up with Google'),
+    h('div', null, h('label', { class: 'f' }, 'Player name (shown on your games)'), user, h('p', { class: 'muted small', style: { margin: '5px 0 0' } }, 'Tip: pick a fun name, not your real name ♡')),
+    h('div', null, h('label', { class: 'f' }, 'Email'), email),
+    h('div', null, h('label', { class: 'f' }, 'Password'), pw),
+    err, ok, btn,
+    h('p', { class: 'small muted', style: { margin: 0, textAlign: 'center' } }, 'Already have an account? ', h('a', { href: '#/login' + (params.get('next') ? '?next=' + encodeURIComponent(params.get('next')) : '') }, 'Log in')));
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); err.hidden = true;
+    const u = user.value.trim();
+    if (!/^[A-Za-z0-9_-]{3,24}$/.test(u)) { err.textContent = 'Usernames are 3–24 letters, numbers, - or _ (no spaces).'; err.hidden = false; return; }
+    if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) { err.textContent = 'Please enter a valid email.'; err.hidden = false; return; }
+    if (pw.value.length < 6) { err.textContent = 'Password must be at least 6 characters.'; err.hidden = false; return; }
+    btn.disabled = true; btn.textContent = 'Creating account…';
+    try {
+      const gen = renderGen;
+      const r = await api.signUp(u, email.value.trim(), pw.value);
+      if (r.needsConfirm) { ok.textContent = 'Almost done! We sent you an email — click the link in it to confirm your account, then log in.'; ok.hidden = false; btn.hidden = true; }
+      else { toast('Welcome, ' + u + '!'); renderHeader(currentView); if (gen === renderGen) afterAuth(params); }
+    } catch (e2) { err.textContent = errText(e2); err.hidden = false; btn.disabled = false; btn.textContent = 'Create my account'; }
+  });
+  app.append(h('div', { class: 'authbox' }, form));
+}
+function viewLogin(params) {
+  if (api.me()) { afterAuth(params); return; }
+  const email = h('input', { class: 'inp', type: 'email', autocomplete: 'email', placeholder: 'you@example.com' });
+  const pw = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password' });
+  const err = h('div', { class: 'err', hidden: true });
+  const btn = h('button', { class: 'btn', type: 'submit', style: { width: '100%' } }, 'Log in');
+  const nxt = params.get('next') ? '?next=' + encodeURIComponent(params.get('next')) : '';
+  const form = h('form', { class: 'card stack' },
+    say('wink', 72, h('b', null, 'Welcome back~! ☆'), { center: true, name: false }),
+    h('h1', { style: { textAlign: 'center' } }, 'Log in'),
+    DEMO ? h('div', { class: 'note' }, 'Demo mode: log in with the email you signed up with (any password).') : null,
+    googleBlock('Continue with Google'),
+    h('div', null, h('label', { class: 'f' }, 'Email'), email),
+    h('div', null, h('label', { class: 'f' }, 'Password'), pw),
+    err, btn,
+    h('p', { class: 'small muted', style: { margin: 0, textAlign: 'center' } }, h('a', { href: '#/forgot' }, 'Forgot password?'), ' · New here? ', h('a', { href: '#/signup' + nxt }, 'Sign up')));
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); err.hidden = true; btn.disabled = true; btn.textContent = 'Logging in…';
+    const gen = renderGen;
+    try { await api.signIn(email.value.trim(), pw.value); toast('Welcome back!'); renderHeader(currentView); if (gen === renderGen) afterAuth(params); }
+    catch (e2) { err.textContent = errText(e2); err.hidden = false; btn.disabled = false; btn.textContent = 'Log in'; }
+  });
+  app.append(h('div', { class: 'authbox' }, form));
+}
+function viewForgot() {
+  const email = h('input', { class: 'inp', type: 'email', placeholder: 'you@example.com' });
+  const msg = h('div');
+  const btn = h('button', { class: 'btn', type: 'submit' }, 'Send reset email');
+  const form = h('form', { class: 'card stack' }, h('h1', null, 'Reset password'), h('p', { class: 'muted', style: { margin: 0 } }, 'We\'ll email you a link to choose a new password.'), h('div', null, h('label', { class: 'f' }, 'Email'), email), msg, btn);
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); btn.disabled = true;
+    try { await api.resetPassword(email.value.trim()); msg.replaceChildren(h('div', { class: 'okmsg' }, 'If that email has an account, a reset link is on its way.')); }
+    catch (e2) { msg.replaceChildren(h('div', { class: 'err' }, errText(e2))); btn.disabled = false; }
+  });
+  app.append(h('div', { class: 'authbox' }, form));
+}
+function viewAccount(params) {
+  const me = api.me();
+  if (!me) { needLogin('/account'); return; }
+  const name = h('input', { class: 'inp', value: me.username, maxlength: '24', autocomplete: 'nickname' });
+  const msg = h('div');
+  const btn = h('button', { class: 'btn accent', type: 'submit' }, 'Save my new name');
+  const form = h('form', { class: 'card stack' },
+    params.get('welcome')
+      ? say('happy', 76, [h('b', null, 'Welcome to ' + SITE_NAME + '! ♡'), h('div', null, 'I picked a random player name for you, so your real name stays private. Keep it, or choose your own~')], { center: true, name: false })
+      : say('cat', 76, h('b', null, 'Your account ☆'), { center: true, name: false }),
+    h('div', null, h('label', { class: 'f' }, 'Player name (shown on games and leaderboards)'), name,
+      h('p', { class: 'muted small', style: { margin: '5px 0 0' } }, '3 to 24 letters, numbers, - or _. Tip: don\'t use your real name.')),
+    msg, h('div', null, btn),
+    h('div', { class: 'note' }, 'Signed in as ', h('b', null, me.email || ''), me.provider === 'google' ? ' with Google' : '', '. Only you can see your email.'));
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = name.value.trim();
+    if (!/^[A-Za-z0-9_-]{3,24}$/.test(v)) { msg.replaceChildren(h('div', { class: 'err' }, 'Names can only use letters, numbers, - and _ (3 to 24 characters).')); return; }
+    if (v === api.me().username) { msg.replaceChildren(h('div', { class: 'okmsg' }, 'That\'s already your name ♪')); return; }
+    btn.disabled = true;
+    try { await api.rename(v); renderHeader(currentView); msg.replaceChildren(h('div', { class: 'okmsg' }, 'Saved! You\'re now ', v, ' ☆')); }
+    catch (e2) { msg.replaceChildren(h('div', { class: 'err' }, errText(e2))); }
+    btn.disabled = false;
+  });
+  // delete account (two clicks)
+  const delBtn = h('button', { class: 'btn danger', type: 'button' }, icon('trash', 16), 'Delete my account');
+  let armed = false, t;
+  delBtn.addEventListener('click', async () => {
+    if (!armed) { armed = true; delBtn.classList.add('armed'); delBtn.lastChild.textContent = 'Click again: this deletes your account, games and scores forever'; t = setTimeout(() => { armed = false; delBtn.classList.remove('armed'); delBtn.lastChild.textContent = 'Delete my account'; }, 5000); return; }
+    clearTimeout(t); delBtn.disabled = true;
+    try { await api.deleteAccount(); toast('Your account was deleted. Bye bye~ ♡'); renderHeader(''); go('/'); }
+    catch (e) { toast(errText(e), true); delBtn.disabled = false; }
+  });
+  onCleanup(() => clearTimeout(t));
+  app.append(h('div', { class: 'authbox stack' }, form,
+    h('div', { class: 'card stack u5' }, h('h2', { style: { margin: 0 } }, 'Leaving?'),
+      h('p', { class: 'muted small', style: { margin: 0 } }, 'Deleting your account also deletes the games you made and your scores. Copies other people made of your games stay, with your old player name as credit.'),
+      h('div', null, delBtn)),
+    h('p', { class: 'small', style: { textAlign: 'center' } }, h('a', { href: '#/privacy' }, 'What this site keeps about you'))));
+}
+function viewPrivacy() {
+  const sec = (t, ...body) => h('div', null, h('h2', { style: { marginBottom: '4px' } }, t), ...body);
+  app.append(h('div', { style: { maxWidth: '760px', margin: '0 auto' } },
+    pageTitle('Privacy', 'Here\'s exactly what this site keeps about you, in plain words~', 'normal'),
+    h('div', { class: 'card stack' },
+      sec('What we keep',
+        h('ul', null,
+          h('li', null, h('b', null, 'Your player name: '), 'shown publicly on your games and leaderboards.'),
+          h('li', null, h('b', null, 'Your email address: '), 'private. It\'s only used to log you in and to send password-reset emails.'),
+          h('li', null, h('b', null, 'Your password: '), 'never stored as-is. It\'s kept only as a scrambled one-way code, so nobody can read it, not even the person who runs this site.'),
+          h('li', null, h('b', null, 'Games you make: '), 'the picture, dots, title and settings. Public games can be seen by anyone; unlisted games by anyone with the link.'),
+          h('li', null, h('b', null, 'Your scores: '), 'shown on each game\'s leaderboard.'))),
+      sec('Signing in with Google',
+        h('p', null, 'If you use Google to sign in, Google tells this site your email address and name. Your name is not shown anywhere: you get a random player name instead, which you can change. This site never sees your Google password.')),
+      sec('What we don\'t do',
+        h('p', null, 'No ads, no selling or sharing your information, and no tracking cookies. Your browser remembers that you\'re logged in so you don\'t have to log in every visit.')),
+      sec('Who helps run the site',
+        h('p', null, 'The pages are hosted by GitHub Pages, accounts and games are stored by Supabase, and fonts and code are delivered by jsDelivr. Like most web services, they may keep normal technical logs such as IP addresses.')),
+      sec('Your choices',
+        h('p', null, 'You can change your player name or delete your account and everything you made at any time on your ', h('a', { href: '#/account' }, 'account page'), '. If you\'re under 13, please ask a parent or guardian before making an account. Questions? Ask the person who runs this site.')))));
+}
+function viewReset() {
+  const pw = h('input', { class: 'inp', type: 'password', autocomplete: 'new-password', placeholder: 'At least 6 characters' });
+  const msg = h('div');
+  const btn = h('button', { class: 'btn', type: 'submit' }, 'Save new password');
+  const form = h('form', { class: 'card stack' }, h('h1', null, 'Choose a new password'), h('div', null, h('label', { class: 'f' }, 'New password'), pw), msg, btn);
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (pw.value.length < 6) { msg.replaceChildren(h('div', { class: 'err' }, 'Password must be at least 6 characters.')); return; }
+    btn.disabled = true;
+    try { await api.updatePassword(pw.value); toast('Password changed!'); go('/'); }
+    catch (e2) { msg.replaceChildren(h('div', { class: 'err' }, errText(e2) + ' (Open the reset link from your email again.)')); btn.disabled = false; }
+  });
+  app.append(h('div', { class: 'authbox' }, form));
+}
+
+/* =====================================================================
+   Start the app
+   ===================================================================== */
+async function boot() {
+  document.getElementById('footer').replaceChildren(
+    h('div', { class: 'foot' }, artEl(mochiSVG(76, true)),
+      h('div', null, h('b', { style: { color: 'var(--pink3)' } }, SITE_NAME), ' ♡ free click-the-picture quizzes with Hikari-chan and friends.', h('br'), 'Games imported from PurposeGames are credited to their original creators. ', h('a', { href: '#/privacy' }, 'Privacy'))));
+  document.getElementById('logoArt').replaceChildren(hk('happy', 48));
+  const deco = document.getElementById('deco');
+  [['left:2.5%;top:120px', 30, '#ffd166', '#f0a830'], ['right:2.5%;top:170px', 24, '#ff9bc2', '#e8749f'], ['left:1.6%;bottom:90px', 22, '#b8a3ff', '#8f75ee'],
+   ['right:2%;bottom:120px', 28, '#8fe3cf', '#4fcfae'], ['left:6%;top:48%', 14, '#8fd8ff', '#59aee0']].forEach(([pos, sz, f, st]) => {
+    const e = artEl(`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24">${hkStar(12, 12, 11, f, st)}</svg>`); e.setAttribute('style', pos); deco.append(e);
+  });
+  if (DEMO) document.getElementById('demoBanner').hidden = false;
+  const authHash = /access_token=|error_description=|type=recovery/.test(location.hash);
+  const authErr = (() => { try { const q = new URLSearchParams(location.hash.replace(/^#/, '')); const q2 = new URLSearchParams(location.search); return q.get('error_description') || q2.get('error_description') || null; } catch (e) { return null; } })();
+  const recovering = /type=recovery/.test(location.hash);
+  try {
+    if (!DEMO && !(window.supabase && window.supabase.createClient)) throw new Error('The Supabase library could not load. Check your internet connection or turn off ad-blockers for this site.');
+    api = DEMO ? makeDemoBackend() : makeSupabaseBackend();
+    await api.init(event => {
+      renderHeader(currentView);
+      if (event === 'PASSWORD_RECOVERY') go('/reset');
+    });
+  } catch (e) {
+    renderHeaderSafe();
+    app.replaceChildren(h('div', { class: 'card stack' }, h('h2', null, 'The site could not start'), h('p', { class: 'err' }, errText(e)),
+      h('p', { class: 'muted' }, 'If you just set up the site: double-check the two values in config.js, and that you ran setup.sql in Supabase.')));
+    return;
+  }
+  if (authHash || authErr) {
+    const m = api.me();
+    const welcome = m && m.newGoogle && !store.get('pq-welcomed-' + m.id);
+    if (welcome) store.set('pq-welcomed-' + m.id, '1');
+    const dest = recovering ? '#/reset' : welcome ? '#/account?welcome=1' : '#/';
+    history.replaceState(null, '', location.origin + location.pathname + dest);
+  }
+  if (authErr) setTimeout(() => toast('Sign-in didn\'t finish: ' + authErr.replace(/\+/g, ' '), true), 300);
+  window.addEventListener('hashchange', render);
+  render();
+}
+function renderHeaderSafe() { try { document.getElementById('sitename').textContent = SITE_NAME; } catch (e) {} }
+boot();
+})();
+</script>
+</body>
+</html>
