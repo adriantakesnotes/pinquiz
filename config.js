@@ -17,5 +17,5 @@ window.QUIZ_CONFIG = {
 
   SITE_NAME: "Hikari's PinQuiz",                      // the name shown at the top of your site
 
-  GOOGLE_SIGN_IN: false,                              // change to true AFTER you set up Google sign-in (see the guide)
+  GOOGLE_SIGN_IN: true,                              // change to true AFTER you set up Google sign-in (see the guide)
 };
