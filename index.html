@@ -95,6 +95,12 @@ body.hasbar #toasts{bottom:120px}
 .profhead{display:flex;flex-wrap:wrap;gap:16px 22px;align-items:center}
 .bigavatar{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font-family:var(--head);font-weight:700;font-size:2.2rem;color:#fff;background:linear-gradient(135deg,var(--pink),var(--lav3));box-shadow:0 0 0 4px #fff,0 0 0 6px var(--pink2)}
 .profstats{display:flex;flex-wrap:wrap;gap:10px}
+.ptabs{display:flex;gap:8px;margin:0 0 18px;border-bottom:2.4px dashed var(--pink2);padding-bottom:12px;flex-wrap:wrap}
+.ptab{font-family:var(--head);font-weight:600;font-size:1.05rem;color:var(--ink);background:#fff;border:0;border-radius:999px;padding:8px 18px;cursor:pointer;box-shadow:inset 0 0 0 2px var(--pink2)}
+.ptab:hover{box-shadow:inset 0 0 0 2px var(--pink3)}
+.ptab[aria-selected=true]{background:var(--pink3);color:#fff;box-shadow:0 3px 0 #a93a6b}
+.ptab .n{display:inline-block;min-width:22px;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--pink1);color:var(--pink3);font-size:.85rem;line-height:22px;text-align:center}
+.ptab[aria-selected=true] .n{background:#fff}
 .bantag{display:inline-block;background:var(--coral3);color:#fff;font-family:var(--head);font-weight:600;font-size:.78rem;padding:1px 9px;border-radius:999px}
 
 /* ---------- layout ---------- */
@@ -507,7 +513,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '16';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '17';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -1324,7 +1330,7 @@ async function render() {
       case 'mod': await viewMod(); break;
       case 'collections': await viewCollections(); break;
       case 'collection': await viewCollection(parts[1]); break;
-      case 'user': await viewProfile(parts[1]); break;
+      case 'user': await viewProfile(parts[1], params); break;
       default: await viewHome();
     }
   } catch (e) {
@@ -2460,7 +2466,7 @@ function viewAccount(params) {
 /* =====================================================================
    VIEW: A player's profile (all the games they made or imported)
    ===================================================================== */
-async function viewProfile(name) {
+async function viewProfile(name, params) {
   app.append(h('p', { class: 'muted' }, 'Loading player…'));
   const gen = renderGen;
   const pl = await api.getProfile(name);
@@ -2500,23 +2506,38 @@ async function viewProfile(name) {
       me && me.isMod ? h('div', null, 'They\'re banned, so their games are hidden from everyone. You can unban them on the ', h('a', { href: '#/mod' }, 'Moderation page'), '.') : null], { center: true, name: false })));
     return;
   }
-  // ---- their collections (shown under the games) ----
-  function collectionsSection() {
-    const sec = h('div', { style: { marginTop: '30px' } }, h('h2', null, isMe ? 'My collections' : pl.username + '\'s collections'));
-    if (colErr) sec.append(h('p', { class: 'muted small' }, 'Collections will show here once the site owner runs the newest setup.sql.'));
-    else if (!cols.length) sec.append(isMe
-      ? h('div', { class: 'card empty' }, say('think', 64, [h('b', null, 'No collections yet~'), h('div', null, 'Make one on the ', h('a', { href: '#/collections' }, 'Collections page'), ', or press "☆ Add to collection" on any game.')], { center: true, name: false }))
-      : h('p', { class: 'muted' }, pl.username + ' hasn\'t shared any collections yet.'));
-    else {
-      if (isMe && cols.some(c => !c.is_public)) sec.append(h('p', { class: 'small muted', style: { margin: '0 0 12px' } }, 'Only you can see your private collections here.'));
-      const grid = h('div', { class: 'grid' }); cols.forEach((c, i) => grid.append(collectionCard(c, i))); sec.append(grid);
-    }
-    return sec;
+  // ---- Games / Collections tabs ----
+  const gamesPanel = h('div', { role: 'tabpanel' });
+  const colsPanel = h('div', { role: 'tabpanel' });
+  function tabButton(key, label, n) {
+    return h('button', { class: 'ptab', type: 'button', role: 'tab', 'data-tab': key, onclick: () => show(key, true) }, label, h('span', { class: 'n' }, String(n)));
   }
+  const tabs = h('div', { class: 'ptabs', role: 'tablist' }, tabButton('games', 'Games', all.length), tabButton('collections', 'Collections', colErr ? '–' : cols.length));
+  app.append(tabs, gamesPanel, colsPanel);
+  function show(key, remember) {
+    [...tabs.children].forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === key)));
+    gamesPanel.hidden = key !== 'games'; colsPanel.hidden = key !== 'collections';
+    // remember the tab in the address (without reloading), so a shared link opens the same tab
+    if (remember) history.replaceState(null, '', location.pathname + location.search + userHref(pl.username) + (key === 'collections' ? '?tab=collections' : ''));
+  }
+  // open Collections if the link asks for it, or if the player has collections but no games
+  const want = params && params.get('tab');
+  show(want === 'collections' || (want !== 'games' && !all.length && cols.length) ? 'collections' : 'games', false);
+
+  // ---- Collections tab ----
+  if (colErr) colsPanel.append(h('p', { class: 'muted small' }, 'Collections will show here once the site owner runs the newest setup.sql.'));
+  else if (!cols.length) colsPanel.append(isMe
+    ? h('div', { class: 'card empty' }, say('think', 64, [h('b', null, 'No collections yet~'), h('div', null, 'Make one on the ', h('a', { href: '#/collections' }, 'Collections page'), ', or press "☆ Add to collection" on any game.')], { center: true, name: false }))
+    : h('div', { class: 'card empty' }, say('think', 64, h('b', null, pl.username + ' hasn\'t shared any collections yet.'), { center: true, name: false })));
+  else {
+    if (isMe && cols.some(c => !c.is_public)) colsPanel.append(h('p', { class: 'small muted', style: { margin: '0 0 12px' } }, 'Only you can see your private collections here.'));
+    const cgrid = h('div', { class: 'grid' }); cols.forEach((c, i) => cgrid.append(collectionCard(c, i))); colsPanel.append(cgrid);
+  }
+
+  // ---- Games tab ----
   if (!all.length) {
-    app.append(h('div', { class: 'card empty' }, say('think', 64, [h('b', null, isMe ? 'You haven\'t made any games yet~' : pl.username + ' hasn\'t shared any games yet.'),
-      isMe ? h('div', null, h('a', { href: '#/create' }, 'Make one'), ' or ', h('a', { href: '#/import' }, 'import one'), ' ☆') : null], { center: true, name: false })),
-      collectionsSection());
+    gamesPanel.append(h('div', { class: 'card empty' }, say('think', 64, [h('b', null, isMe ? 'You haven\'t made any games yet~' : pl.username + ' hasn\'t shared any games yet.'),
+      isMe ? h('div', null, h('a', { href: '#/create' }, 'Make one'), ' or ', h('a', { href: '#/import' }, 'import one'), ' ☆') : null], { center: true, name: false })));
     return;
   }
   const search = h('input', { class: 'inp search', type: 'search', placeholder: 'Search ' + pl.username + '\'s games…', 'aria-label': 'Search this player\'s games' });
@@ -2524,7 +2545,7 @@ async function viewProfile(name) {
   const sort = h('select', { class: 'inp', 'aria-label': 'Sort' }, h('option', { value: 'popular' }, 'Most played'), h('option', { value: 'new' }, 'Newest'), h('option', { value: 'old' }, 'Oldest'), h('option', { value: 'az' }, 'Title A–Z'));
   const grid = h('div', { class: 'grid' });
   const status = h('div');
-  app.append(h('h2', null, isMe ? 'My games' : pl.username + '\'s games'), h('div', { class: 'filters' }, search, cat, sort), status, grid);
+  gamesPanel.append(h('div', { class: 'filters' }, search, cat, sort), status, grid);
   const time = d => Date.parse(d || 0) || 0;
   function draw() {
     const q = search.value.trim().toLowerCase();
@@ -2542,7 +2563,6 @@ async function viewProfile(name) {
   onCleanup(() => clearTimeout(deb));
   cat.addEventListener('change', draw); sort.addEventListener('change', draw);
   draw();
-  app.append(collectionsSection());
 }
 
 /* =====================================================================
