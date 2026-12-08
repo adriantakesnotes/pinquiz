@@ -560,7 +560,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '22';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '23';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -1376,7 +1376,11 @@ const IMPORT_KEY = 'pinquiz-pending-import';
 function renderHeader(active) {
   document.getElementById('sitename').textContent = SITE_NAME;
   const me = api && api.me();
-  const links = locked() ? [] : [['', 'Browse'], ['create', 'Create'], ['import', 'Import'], ['mine', 'My games'], ['collections', 'Collections']];
+  const isLocked = locked();
+  // while the site is private, people who aren't members don't see the site's description in the footer either
+  document.querySelectorAll('.footblurb').forEach(e => { e.hidden = isLocked; });
+  document.querySelectorAll('.footdot').forEach(e => { e.hidden = !isLocked; });
+  const links = isLocked ? [] : [['', 'Browse'], ['create', 'Create'], ['import', 'Import'], ['mine', 'My games'], ['collections', 'Collections']];
   if (me && me.isMod && links.length) links.push(['mod', 'Moderation']);
   const nav = document.getElementById('nav');
   nav.replaceChildren(...links.map(([p, t]) => h('a', { href: '#/' + p, class: active === p ? 'on' : null }, t, p === 'mod' ? modBadge : null)));
@@ -3253,7 +3257,9 @@ async function boot() {
   setupNavTrack();
   document.getElementById('footer').replaceChildren(
     h('div', { class: 'foot' }, artEl(mochiSVG(76, true)),
-      h('div', null, h('b', { style: { color: 'var(--pink3)' } }, SITE_NAME), ' ♡ free click-the-picture quizzes with Hikari-chan and friends.', h('br'), 'Games imported from PurposeGames are credited to their original creators. ', h('a', { href: '#/privacy' }, 'Privacy'),
+      h('div', null, h('b', { style: { color: 'var(--pink3)' } }, SITE_NAME),
+        h('span', { class: 'footblurb', hidden: true }, ' ♡ free click-the-picture quizzes with Hikari-chan and friends.', h('br'), 'Games imported from PurposeGames are credited to their original creators. '),
+        h('span', { class: 'footdot' }, ' · '), h('a', { href: '#/privacy' }, 'Privacy'),
       h('div', { class: 'small', style: { opacity: .7, marginTop: '4px' } }, 'Version ' + SITE_VERSION + (GOOGLE ? ' · Google sign-in on' : ' · Google sign-in off')))));
   document.getElementById('logoArt').replaceChildren(hk('happy', 48));
   const deco = document.getElementById('deco');
