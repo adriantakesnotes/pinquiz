@@ -225,7 +225,7 @@ textarea.inp{resize:vertical;min-height:76px}
 .stagewrap{display:grid}.stagewrap>*{grid-area:1/1}.stagewrap>.stage{align-self:start}
 .overlay.flow{position:relative;inset:auto;border-radius:18px;min-height:100%}
 /* ---- fullscreen game ---- */
-.fsexit{display:none}
+.fsonly{display:none}
 .gamebox.fs{position:fixed;inset:0;z-index:1000;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:6px;padding:6px 8px 8px;
   background:radial-gradient(circle at 1px 1px,var(--pink1) 1px,transparent 0) 0 0/14px 14px,#fff8fb;overflow:hidden}
 .gamebox.fs .qbar{flex:none;flex-wrap:wrap;align-items:center;gap:6px;margin:0}
@@ -237,7 +237,7 @@ textarea.inp{resize:vertical;min-height:76px}
 .gamebox.fs .stat{flex:none;min-width:0;padding:1px 8px;border-width:2px;border-radius:12px}
 .gamebox.fs .stat small{font-size:.58rem}
 .gamebox.fs .stat b{font-size:.95rem}
-.gamebox.fs .fsexit{display:inline-flex;flex:none}
+.gamebox.fs .fsonly{display:inline-flex;flex:none;justify-content:center}
 .gamebox.fs .stagewrap{flex:1 1 auto;min-height:0;position:relative;display:grid;place-items:center}
 .gamebox.fs .stagewrap>.stage{align-self:center;justify-self:center}
 .gamebox.fs .overlay.flow{position:absolute;inset:0;min-height:0;overflow:auto}
@@ -254,7 +254,7 @@ body.fsopen{overflow:hidden}
   .gamebox.fs .qsay{grid-column:1/-1;min-width:0}
   .gamebox.fs .qbox{font-size:.92rem;padding:4px 9px}
   .gamebox.fs .stat{padding:1px 4px}
-  .gamebox.fs .fsexit{grid-column:1/-1;justify-content:center}
+  .gamebox.fs .fsonly{padding-left:6px;padding-right:6px}
 }
 .bigscore{font-family:var(--head);font-size:3.3rem;font-weight:700;line-height:1;color:var(--pink3);text-shadow:3px 3px 0 var(--pink2)}
 .panel .line{font-family:var(--head);font-weight:600;color:var(--lav3);font-size:1.08rem}
@@ -556,7 +556,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '19';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '20';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -1608,7 +1608,9 @@ async function viewPlay(id) {
   const stageWrap = h('div', { class: 'stagewrap' }, S.el);
 
   // ---- Fullscreen: the picture fills the screen, with a slim text strip on top ----
-  const fsExit = h('button', { class: 'btn light sm fsexit', type: 'button', title: 'Leave fullscreen (Esc)', onclick: () => leaveFs() }, '✕ Exit');
+  const fsExit = h('button', { class: 'btn light sm fsonly fsexit', type: 'button', title: 'Leave fullscreen (Esc)', onclick: () => leaveFs() }, '✕ Exit');
+  // play again without leaving fullscreen (works during a game and while looking at the answers)
+  const fsRestart = h('button', { class: 'btn light sm fsonly fsrestart', type: 'button', title: 'Start a new game', onclick: () => start() }, '↻ Restart');
   const fsHint = h('div', { class: 'fshint', hidden: true, role: 'note' },
     h('span', { class: 'rot', 'aria-hidden': 'true' }, '📱↻'), h('span', null, 'Turn your phone sideways for a bigger picture'),
     h('button', { type: 'button', 'aria-label': 'Hide this tip', onclick: () => { hintClosed = true; fsHint.hidden = true; } }, '✕'));
@@ -1662,7 +1664,7 @@ async function viewPlay(id) {
       h('div', { class: 'stat u1' }, h('small', null, 'Score'), scoreEl),
       fourthStat,
       h('div', { class: 'stat u3' }, h('small', null, 'Time'), timeEl),
-      fsExit),
+      fsRestart, fsExit),
     stageWrap);
   const board = h('div', null, h('p', { class: 'muted' }, 'Loading…'));
 
