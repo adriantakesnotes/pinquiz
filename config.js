@@ -12,8 +12,8 @@
 // =====================================================================
 
 window.QUIZ_CONFIG = {
-  SUPABASE_URL: 'PASTE_YOUR_PROJECT_URL_HERE',        // looks like https://abcdefgh.supabase.co
-  SUPABASE_KEY: 'PASTE_YOUR_PUBLISHABLE_KEY_HERE',    // starts with sb_publishable_  (or the older "anon" key)
+  SUPABASE_URL: 'https://ndayvlufviiegljafvhr.supabase.co/rest/v1/',        // looks like https://abcdefgh.supabase.co
+  SUPABASE_KEY: 'sb_publishable_YW7HxW347akBBnG-kKlq7A_g8943LGU',    // starts with sb_publishable_  (or the older "anon" key)
 
   SITE_NAME: "Hikari's PinQuiz",                      // the name shown at the top of your site
 
