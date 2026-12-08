@@ -187,7 +187,7 @@ textarea.inp{resize:vertical;min-height:76px}
 .stage{position:relative;width:100%;overflow:hidden;border-radius:18px;background:var(--lav1);user-select:none;-webkit-user-select:none;touch-action:manipulation;--dot:14px;
   box-shadow:0 0 0 3px var(--pink2)}
 .stage .bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-user-drag:none}
-.pin{position:absolute;width:var(--dot);height:var(--dot);transform:translate(-50%,-50%);border-radius:50%;background:#fff;border:max(2px,calc(var(--dot)*.17)) solid var(--ink);
+.pin{position:absolute;width:var(--dot);height:var(--dot);transform:translate(-50%,-50%);border-radius:50%;background:#fff;border:var(--dotb,max(2px,calc(var(--dot)*.17))) solid var(--ink);
   box-shadow:0 0 0 1.5px rgba(255,255,255,.95),0 1px 3px rgba(0,0,0,.35);cursor:pointer;padding:0;z-index:2;transition:transform .08s}
 .pin:hover{transform:translate(-50%,-50%) scale(1.3);z-index:5;background:var(--pink2)}
 .pin.ok{background:var(--mint);border-color:var(--mint3);cursor:default}
@@ -196,6 +196,7 @@ textarea.inp{resize:vertical;min-height:76px}
 .pin.flash{animation:flash .45s}
 .pin.sel{background:var(--pink);border-color:var(--pink3);z-index:6;transform:translate(-50%,-50%) scale(1.3)}
 .pin.static{cursor:default}
+.stage.grab .pin::after{content:'';position:absolute;inset:-7px;border-radius:50%}
 .pin.static:hover{transform:translate(-50%,-50%);background:#fff}
 .pin-num{position:absolute;transform:translate(calc(var(--dot)*.55),calc(-100% - var(--dot)*.35));background:var(--lav3);color:#fff;font-family:var(--head);font-size:10px;
   font-weight:600;padding:0 5px;border-radius:7px;pointer-events:none;z-index:3;line-height:15px}
@@ -500,7 +501,7 @@ function artEl(svgString, cls) {
    ===================================================================== */
 const CFG = window.QUIZ_CONFIG || {};
 const SITE_NAME = (CFG.SITE_NAME || "Hikari's PinQuiz").trim();
-const SITE_VERSION = '12';   // shown in the footer, so you can tell which index.html is online
+const SITE_VERSION = '14';   // shown in the footer, so you can tell which index.html is online
 // accept true, "true", 'yes', etc. (quote marks are an easy mistake)
 const GOOGLE = CFG.GOOGLE_SIGN_IN === true || /^\s*(true|yes|on|1)\s*$/i.test(String(CFG.GOOGLE_SIGN_IN == null ? '' : CFG.GOOGLE_SIGN_IN));
 const DEMO = !CFG.SUPABASE_URL || /PASTE_/.test(CFG.SUPABASE_URL) || !CFG.SUPABASE_KEY || /PASTE_/.test(CFG.SUPABASE_KEY);
@@ -1332,7 +1333,13 @@ function themeFor(i) { return 'u' + ((i % 5) + 1); }
 /* =====================================================================
    The picture with dots (used by play, editor and import preview)
    ===================================================================== */
-function buildStage(g) {
+// Phones (screens up to 700px wide) use PurposeGames' own mobile dot size: a 14px dot on a
+// 700px-wide picture, shrinking with the picture (about 7px on a typical phone), with an outline 1/7 of the dot.
+// In the editor the dots are just as small (so you can place them precisely), but each one has an
+// invisible grab area a little bigger than the dot, so it's still easy to tap and drag with a finger.
+const PHONE = window.matchMedia ? window.matchMedia('(max-width: 700px)') : { matches: false };
+function buildStage(g, opts) {
+  opts = opts || {};
   const stage = h('div', { class: 'stage', style: { aspectRatio: g.img_w + ' / ' + g.img_h } });
   const img = h('img', { class: 'bgimg', src: safeImg(g.image_url), alt: '', referrerpolicy: 'no-referrer', draggable: 'false' });
   img.addEventListener('error', () => { if (!stage.querySelector('.imgerr')) stage.append(h('div', { class: 'overlay imgerr' }, h('div', { class: 'panel' }, h('b', null, 'The picture for this game could not be loaded.')))); });
@@ -1341,7 +1348,17 @@ function buildStage(g) {
   stage.append(tip);
   const ro = new ResizeObserver(() => {
     const w = stage.clientWidth || 700;
-    stage.style.setProperty('--dot', Math.max(11, Math.min(20, w * 0.02)).toFixed(1) + 'px');
+    stage.classList.toggle('grab', !!(PHONE.matches && opts.editing));
+    if (PHONE.matches) {
+      // imported PurposeGames games keep their original picture width, so the dot matches theirs exactly
+      const perPx = g.source_site === 'PurposeGames' && g.img_w ? 14 / g.img_w : 0.02;
+      const d = w * perPx;
+      stage.style.setProperty('--dot', d.toFixed(2) + 'px');
+      stage.style.setProperty('--dotb', Math.max(1, d / 7).toFixed(2) + 'px');
+    } else {
+      stage.style.setProperty('--dot', Math.max(11, Math.min(20, w * 0.02)).toFixed(1) + 'px');
+      stage.style.removeProperty('--dotb');
+    }
   });
   ro.observe(stage);
   onCleanup(() => ro.disconnect());
@@ -1836,7 +1853,7 @@ async function viewEditor(id) {
       picArea.replaceChildren(drop, picErr, fileIn);
       S = null; drawList(); return;
     }
-    S = buildStage(g);
+    S = buildStage(g, { editing: true });
     S.el.style.cursor = 'crosshair';
     // click on the picture = add a dot
     S.el.addEventListener('click', e => {
@@ -1870,10 +1887,14 @@ async function viewEditor(id) {
         selected = i; highlight();
         b.setPointerCapture(e.pointerId);
         const r = S.el.getBoundingClientRect();
+        // keep the dot where it is relative to the finger/mouse (no jump), and ignore tiny wobbles on a tap
+        const dx = p.x * r.width + r.left - e.clientX, dy = p.y * r.height + r.top - e.clientY;
+        const sx = e.clientX, sy = e.clientY;
         let moved = false;
         const move = ev => {
+          if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 3) return;
           moved = true;
-          p.x = round4(clamp01((ev.clientX - r.left) / r.width)); p.y = round4(clamp01((ev.clientY - r.top) / r.height));
+          p.x = round4(clamp01((ev.clientX + dx - r.left) / r.width)); p.y = round4(clamp01((ev.clientY + dy - r.top) / r.height));
           b.style.left = num.style.left = (p.x * 100) + '%'; b.style.top = num.style.top = (p.y * 100) + '%';
         };
         const up = () => { b.removeEventListener('pointermove', move); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up); if (moved) markDirty(); const inp = plist.children[i] && plist.children[i].querySelector('input'); if (inp && !moved) inp.focus(); };
